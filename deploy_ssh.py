@@ -37,7 +37,7 @@ LAN_NETS = "183.88.214.202/32"      # IP สาธารณะจริงขอ
 LOCAL = os.path.dirname(os.path.abspath(__file__))
 
 UPLOAD_FILES = ["app.py", "audit.py", "cache.py", "charts.py", "config.py", "db.py", "listing.py", "loader.py",
-                "manage.py", "metrics.py", "queries.py", "render.py", "store.py", "hosxp_auth.py", "setup_check.py",
+                "manage.py", "metrics.py", "queries.py", "render.py", "store.py", "hosxp_auth.py", "login_notify.py", "setup_check.py",
                 "requirements.txt", ".env.example", "README.md", "INSTALL.md", "LICENSE", "NOTICE.md"]
 UPLOAD_DIRS = ["templates", "static"]
 SKIP = {"__pycache__", ".pyc", ".env", ".db", ".sqlite", "out"}

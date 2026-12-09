@@ -9,7 +9,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES = ["app.py", "audit.py", "cache.py", "charts.py", "config.py", "db.py", "listing.py", "loader.py", "manage.py", "privacy.py",
-         "metrics.py", "queries.py", "render.py", "store.py", "hosxp_auth.py", "setup_check.py", "build_dist.py",
+         "metrics.py", "queries.py", "render.py", "store.py", "hosxp_auth.py", "login_notify.py", "setup_check.py", "build_dist.py",
          "requirements.txt", ".env.example", "README.md", "INSTALL.md", "SECURITY.md", "CHANGELOG.md",
          "Dockerfile", ".dockerignore", "LICENSE", "NOTICE.md",
          ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/config.yml"]
