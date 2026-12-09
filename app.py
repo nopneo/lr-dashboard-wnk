@@ -23,6 +23,7 @@ import audit
 import charts
 import db
 import hosxp_auth
+import login_notify
 import listing
 import loader
 import metrics
@@ -401,6 +402,14 @@ def _load_user():
     return g.user
 
 
+#: แจ้งเตือนการเข้าระบบเข้ากลุ่ม LINE (MOPH Notify) — ตั้งค่าที่ /notify (ปิดไว้เป็นค่าเริ่มต้น)
+#: เปิดหน้าตั้งค่าได้: ผู้ดูแลของแอป (is_admin) หรือชื่อใน LR_NOTIFY_ADMINS · เฉพาะเครื่องใน รพ.
+login_notify.init(app, data_dir=store.DATA_DIR, title="LR Dashboard",
+                  current_user=lambda: (_load_user() or {}).get("username"), from_lan=lambda: _from_lan(),
+                  is_admin=lambda: bool((_load_user() or {}).get("is_admin")), admins=lambda: os.getenv("LR_NOTIFY_ADMINS", ""),
+                  known_user=lambda n: n == PASSKEY_USER["username"] or store.find_user(n) is not None)
+
+
 def _audit_log(action, detail=None):
     store.log(g.user["username"] if g.get("user") else None, action, detail, _client_ip())
 
@@ -478,8 +487,11 @@ def login():
                 session["uid"] = u["id"]
             g.user = u
             _audit_log("login", via)
+            login_notify.record("new" if via == "hosxp_new" else "ok", u["username"], _client_ip(),
+                                via="passkey" if by_passkey else via, admin=bool(u.get("is_admin")))
             return redirect(_safe_next(request.args.get("next") or "") or url_for("list_index"))
         store.log(username, "login_fail", ip=_client_ip())
+        login_notify.record("fail", username, _client_ip())
         flash("passkey ไม่ถูกต้อง" if by_passkey else "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
     return render_template("login.html")
 
