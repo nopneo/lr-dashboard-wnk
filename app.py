@@ -22,6 +22,7 @@ from flask import Flask, abort, flash, g, redirect, render_template, request, se
 import audit
 import charts
 import db
+import hosxp_auth
 import listing
 import loader
 import metrics
@@ -360,6 +361,8 @@ def check_page():
 
 #: login ผิดเกินจำนวนนี้ใน LOGIN_WINDOW นาที → ปฏิเสธชั่วคราว (ตามชื่อผู้ใช้ / ตาม IP)
 LOGIN_MAX_USER, LOGIN_MAX_IP, LOGIN_WINDOW = 10, 30, 15
+#: ใน รพ. ใช้รหัส HOSxP ของชื่อเดียวกันได้ (เฉพาะบัญชีที่มีในแอป) · LR_HOSXP_LOGIN=0 เพื่อปิด
+HOSXP_LOGIN = os.getenv("LR_HOSXP_LOGIN", "1") == "1"
 
 
 def list_enabled():
@@ -429,7 +432,7 @@ def _check_csrf():
 @app.context_processor
 def _list_ctx():
     return {"list_on": list_enabled(), "csrf_token": _csrf_token if list_enabled() else (lambda: ""),
-            "user": g.get("user"), "passkey_on": bool(_passkey())}
+            "user": g.get("user"), "passkey_on": bool(_passkey()), "hosxp_on": HOSXP_LOGIN}
 
 
 def _safe_next(nxt):
@@ -448,6 +451,7 @@ def login():
     if request.method == "POST":
         _check_csrf()
         by_passkey = "passkey" in request.form
+        via = None
         username = "passkey" if by_passkey else request.form.get("username", "").strip()[:64]
         by_user, by_ip = store.recent_failures(username, _client_ip(), LOGIN_WINDOW)
         if by_user >= LOGIN_MAX_USER or by_ip >= LOGIN_MAX_IP:
@@ -458,7 +462,12 @@ def login():
             ok = bool(want) and hmac.compare_digest(request.form.get("passkey", "").encode(), want.encode())
             u = dict(PASSKEY_USER) if ok else None
         else:
-            u = store.check_login(username, request.form.get("password", ""))
+            pw = request.form.get("password", "")
+            u = store.check_login(username, pw)
+            if u is None and HOSXP_LOGIN and _from_lan():   # รหัส HOSxP (ตรวจสดทุกครั้ง) · สิทธิ์ตามบัญชีในแอป
+                cand = store.get_user_by_name(username)
+                if cand and hosxp_auth.check(cand["username"], pw, db.fetch_one):
+                    u, via = cand, "hosxp"
         if u:
             session.clear()
             session.permanent = True
@@ -467,7 +476,7 @@ def login():
             else:
                 session["uid"] = u["id"]
             g.user = u
-            _audit_log("login")
+            _audit_log("login", via)
             return redirect(_safe_next(request.args.get("next") or "") or url_for("list_index"))
         store.log(username, "login_fail", ip=_client_ip())
         flash("passkey ไม่ถูกต้อง" if by_passkey else "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
