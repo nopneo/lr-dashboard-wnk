@@ -26,7 +26,7 @@
     <label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required></label>
     <button type="submit">เข้าสู่ระบบ</button>
   </form>
-  {% if hosxp_on %}<p class="muted">ใช้รหัสเดียวกับโปรแกรม HOSxP ได้ (ชื่อผู้ใช้ต้องมีในระบบนี้)</p>{% endif %}
+  {% if hosxp_on %}<p class="muted">ใช้ชื่อและรหัสเดียวกับโปรแกรม HOSxP ได้</p>{% endif %}
   <p class="muted">ทุกการเปิดดูรายชื่อถูกบันทึกไว้ · ขอบัญชีผู้ใช้ได้ที่ผู้ดูแลระบบ</p>
   <p><a href="{{ url_for('index') }}">← กลับแดชบอร์ด</a></p>
 </div>
