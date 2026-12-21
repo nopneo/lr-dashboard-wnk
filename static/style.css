@@ -101,6 +101,8 @@ body.print .audit-bar { display: none; }
 .linkbtn { background: none; border: 0; color: var(--blue); padding: 8px 4px; cursor: pointer; text-decoration: underline; }
 
 .note-bar { background: var(--sky); border: 1px solid var(--line); color: var(--navy); border-radius: 12px; padding: 9px 16px; font-size: 15px; }
+/* หน้ารายชื่อ: หัวตารางชิดซ้ายตรงกับข้อมูล · คอลัมน์ตัวเลขทางคลินิก (5–9) จัดกึ่งกลางทั้งหัวและข้อมูล */
+.yt.lt th, .yt.lt td { text-align: left; } .yt.lt th:nth-child(n+5):nth-child(-n+9), .yt.lt td:nth-child(n+5):nth-child(-n+9) { text-align: center; }
 .yt th small { font-weight: 400; opacity: .85; }
 
 .btn { display: inline-block; padding: 7px 12px; border-radius: 8px; background: var(--blue); color: #fff; text-decoration: none; }
