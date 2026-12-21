@@ -34,7 +34,7 @@ import store
 from cache import TTLCache
 from config import fy_of, fy_options, fy_range, load_config
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 DEV_CONTACT = "นายเผด็จชัย สิงหล โรงพยาบาลวังน้ำเขียว"
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _PREFIX_RE = re.compile(r"(/[A-Za-z0-9._~-]+)+/?")
@@ -530,8 +530,8 @@ def _list_csv(key, head, rows, d1, d2):
     w.writerow(head)
     for r in rows:
         d = r["date"]
-        w.writerow([_csv_cell(f"{d.day:02d}/{d.month:02d}/{d.year + 543}" if d else ""), _csv_cell(r["hn"]),
-                    _csv_cell(r["an"]), _csv_cell(r["name"]), _csv_cell(r["dx"])])
+        w.writerow([_csv_cell(f"{d.day:02d}/{d.month:02d}/{d.year + 543}" if d else "")]
+                   + [_csv_cell(r[k]) for k in ("hn", "an", "name", "ga", "tbl", "apgar1", "apgar5", "weight", "dx")])
     resp = app.make_response(buf.getvalue().encode("utf-8-sig"))     # BOM: Excel อ่านภาษาไทยถูก
     resp.mimetype = "text/csv"
     resp.headers["Content-Disposition"] = f'attachment; filename="lr_{key}_{d1}_{d2}.csv"'
@@ -552,7 +552,12 @@ def list_page(key):
     except Exception:                                            # noqa: BLE001 — ไม่มีชื่อก็ยังแสดง HN/AN ได้
         app.logger.exception("case_names failed")
         names = {}
-    head, rows = listing.table(ans, data, names)
+    try:
+        details = queries.case_details(ans)
+    except Exception:                                            # noqa: BLE001 — ขาด GA/TBL ก็ยังแสดงรายชื่อได้
+        app.logger.exception("case_details failed")
+        details = {}
+    head, rows = listing.table(ans, data, names, details)
     if request.args.get("format") == "csv":
         _audit_log("export_list", f"k={key} d={d1}..{d2} n={len(rows)}")
         return _no_store(_list_csv(key, head, rows, d1, d2))
