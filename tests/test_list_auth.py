@@ -15,6 +15,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(lr_app.app, "secret_key", "test-secret-key")
     monkeypatch.setattr(loader, "load_data", lambda d1, d2, cfg: fake_data())
     monkeypatch.setattr(queries, "case_names", lambda ans: {"6900001": {"hn": "000777", "name": "นางทดสอบ ตัวอย่าง"}})
+    monkeypatch.setattr(queries, "case_details", lambda ans: {"6900001": {"ga": 38, "tbl": 300}})
     store.add_user("nurse1", "correct-horse-1", "พยาบาล LR")
     return lr_app.app.test_client()
 
@@ -205,6 +206,7 @@ def test_csv_export_content_headers_and_audit(client):
     lines = raw.decode("utf-8-sig").splitlines()
     assert lines[0].split(",")[:3] == ["วันที่คลอด", "HN", "AN"]
     assert any("6900001" in ln and "000777" in ln and "นางทดสอบ ตัวอย่าง" in ln for ln in lines[1:])
+    assert "GA (สัปดาห์)" in lines[0] and any(",38,300," in ln for ln in lines[1:])
     assert ("export_list", "k=normal") == next((a["action"], a["detail"].split(" ")[0]) for a in store.audit("nurse1")
                                                 if a["action"] == "export_list")
 

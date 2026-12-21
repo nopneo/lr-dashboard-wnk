@@ -5,11 +5,11 @@
 <article class="panel wide"><h3>{{ title }} — {{ rows|length }} ราย
   {% if rows %}<a class="btn" style="float:right;font-size:.9rem" href="{{ url_for('list_page', key=key, d1=d1, d2=d2, format='csv') }}">⬇ ส่งออกรายชื่อ (CSV)</a>{% endif %}</h3>
   <p class="muted">{{ d1|thai_date }} – {{ d2|thai_date }} · ข้อมูลระบุตัวผู้ป่วย ห้ามส่งออกนอกเครือข่ายโรงพยาบาล</p>
-  <table class="yt">
+  <table class="yt lt">
     <thead><tr>{% for h in head %}<th>{{ h }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% for r in rows %}
-      <tr><td>{{ r.date|thai_date if r.date else '—' }}</td><td>{{ r.hn }}</td><td>{{ r.an }}</td><td>{{ r.name }}</td><td>{{ r.dx }}</td></tr>
+      <tr><td>{{ r.date|thai_date if r.date else '—' }}</td><td>{{ r.hn }}</td><td>{{ r.an }}</td><td>{{ r.name }}</td><td>{{ r.ga }}</td><td>{{ r.tbl }}</td><td>{{ r.apgar1 }}</td><td>{{ r.apgar5 }}</td><td>{{ r.weight }}</td><td>{{ r.dx }}</td></tr>
     {% else %}
       <tr><td colspan="{{ head|length }}" class="muted">ไม่มีรายการในช่วงนี้</td></tr>
     {% endfor %}

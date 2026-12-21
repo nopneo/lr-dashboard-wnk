@@ -263,3 +263,23 @@ def case_names(ans):
         for r in db.fetch(CASE_NAMES, {"ans": tuple(ans[i:i + 500])}):
             out[r["an"]] = {"hn": r.get("hn") or "", "name": (r.get("name") or "").strip()}
     return out
+
+
+CASE_DETAILS = """
+select p.an, p.ga ga, coalesce(nullif(k.bl, 0), nullif(b.bl, 0)) tbl
+  from ipt_pregnancy p
+  left join (select an, max(placenta_bloodloss) bl from labor group by an) b on b.an = p.an
+  left join (select an, max(blood_loss_cc) bl from kips_lr_labour_record group by an) k on k.an = p.an
+ where p.an in %(ans)s
+"""
+
+
+def case_details(ans):
+    """{an: {ga, tbl}} — GA = อายุครรภ์ตอนคลอด (สัปดาห์) จาก ipt_pregnancy.ga · TBL = เลือดที่เสียรวม (ml) จากแบบบันทึก
+    ห้องคลอด KIPS (kips_lr_labour_record.blood_loss_cc) ถ้าไม่มีใช้บันทึกการคลอด HOSxP (labor.placenta_bloodloss)
+    · 0/ว่าง = ไม่ได้บันทึก (None) · ใช้เฉพาะหน้ารายชื่อหลัง login (รายคน)"""
+    ans, out = list(ans), {}
+    for i in range(0, len(ans), 500):
+        for r in db.fetch(CASE_DETAILS, {"ans": tuple(ans[i:i + 500])}):
+            out[r["an"]] = {"ga": _i(r.get("ga")) or None, "tbl": _i(r.get("tbl")) or None}
+    return out
