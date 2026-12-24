@@ -200,3 +200,47 @@ def test_public_yearly_split():
 def test_public_pages_render(client, ranges, url):
     html = client.get(url, environ_base=PUBLIC).get_data(as_text=True)
     assert "ไม่แสดง" in html and "None" not in html
+
+
+@pytest.mark.parametrize("unit_exists", [True, False])
+def test_deploy_keeps_existing_unit_and_never_installs_as_root(monkeypatch, unit_exists):
+    import io
+    import deploy_ssh
+    cmds, written = [], {}
+
+    class File(io.StringIO):
+        def __init__(self, path):
+            super().__init__()
+            self.path = path
+
+        def close(self):
+            written[self.path] = self.getvalue()
+            super().close()
+
+    class Client:
+        def __getattr__(self, _):
+            return lambda *a, **k: None
+
+        def open_sftp(self):
+            class S(Client):
+                def open(self, path, mode):
+                    return File(path)
+            return S()
+
+    def fake_run(cli, cmd, check=True, label=None):
+        cmds.append(cmd)
+        if cmd.startswith("test -f /etc/systemd"):
+            return (0 if unit_exists else 1), "", ""
+        return 0, "1" if "grep -c" in cmd else "", ""
+
+    monkeypatch.setattr(deploy_ssh.paramiko, "SSHClient", Client)
+    monkeypatch.setattr(deploy_ssh, "run", fake_run)
+    monkeypatch.setattr(deploy_ssh, "upload_tree", lambda *a: None)
+    deploy_ssh.main()
+    unit = "/etc/systemd/system/wnk-lr.service"
+    assert (unit in written) is not unit_exists
+    if not unit_exists:
+        assert "User=lr" in written[unit] and "-b 127.0.0.1:7000" in written[unit]
+        assert any("useradd" in c for c in cmds)
+    assert "User=root" not in deploy_ssh.UNIT and "0.0.0.0" not in deploy_ssh.UNIT
+    assert not any("firewall-cmd" in c for c in cmds) and any("systemctl restart" in c for c in cmds)

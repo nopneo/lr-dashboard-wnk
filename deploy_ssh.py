@@ -34,6 +34,36 @@ SOURCE_ENV = "/opt/ipd/.env"
 #: เครื่องที่นับว่า "อยู่ใน รพ." (ไม่ใช่ที่อยู่ส่วนตัว RFC1918): วง LAN ของ รพ. + IP สาธารณะของ รพ. (เข้าผ่าน Cloudflare)
 LAN_NETS = "183.88.214.202/32"      # IP สาธารณะจริงของ รพ. (เข้าผ่าน Cloudflare) · เครื่องใน รพ. ใช้ 192.168.x.x นับเป็น LAN อยู่แล้ว · ห้ามใส่ IP บ้าน
 
+APP_USER = "lr"
+#: ใช้เฉพาะติดตั้งครั้งแรก (มี unit แล้วไม่เขียนทับ) · ไม่ใช้ root · ฟังเฉพาะ 127.0.0.1 หลัง Apache — ห้าม 0.0.0.0 (ดู INSTALL.md)
+UNIT = f"""[Unit]
+Description=LR Dashboard (Flask/Gunicorn) - Wang Nam Khiao Hospital
+After=network.target
+
+[Service]
+User={APP_USER}
+Group={APP_USER}
+WorkingDirectory={APP_DIR}
+ExecStart={APP_DIR}/.venv/bin/gunicorn -w 2 --threads 8 -t 120 -b 127.0.0.1:{PORT_APP} app:app
+Restart=always
+Environment=PYTHONUNBUFFERED=1
+Environment=HOME=/var/lib/{APP_USER}
+StateDirectory={APP_USER}
+ReadWritePaths={APP_DIR}/data
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
+"""
+
 LOCAL = os.path.dirname(os.path.abspath(__file__))
 
 UPLOAD_FILES = ["app.py", "audit.py", "cache.py", "charts.py", "config.py", "db.py", "listing.py", "loader.py",
@@ -204,35 +234,26 @@ def main():
         label="ติดตั้ง requirements (รวม gunicorn)")
 
     print("\n===== ขั้นที่ 5: systemd service =====")
-    unit = (
-        "[Unit]\n"
-        "Description=LR Dashboard (Flask/Gunicorn) - Wang Nam Khiao Hospital\n"
-        "After=network.target\n\n"
-        "[Service]\n"
-        f"WorkingDirectory={APP_DIR}\n"
-        f"ExecStart={APP_DIR}/.venv/bin/gunicorn -w 2 --threads 8 -t 120 -b 0.0.0.0:{PORT_APP} app:app\n"
-        "Restart=always\n"
-        "User=root\n"
-        "Environment=PYTHONUNBUFFERED=1\n\n"
-        "[Install]\n"
-        "WantedBy=multi-user.target\n"
-    )
-    sftp = cli.open_sftp()
-    with sftp.open(f"/etc/systemd/system/{SERVICE}.service", "w") as fh:
-        fh.write(unit)
-    sftp.close()
+    unit_path = f"/etc/systemd/system/{SERVICE}.service"
+    rc, _, _ = run(cli, f"test -f {unit_path}", check=False, label=f"มี {SERVICE}.service อยู่แล้วหรือยัง")
+    if rc == 0:
+        print("  มีอยู่แล้ว — ไม่เขียนทับ (รักษาการตั้งค่าความปลอดภัยที่ปรับไว้บนเครื่อง)")
+    else:
+        run(cli, f"id {APP_USER} >/dev/null 2>&1 || useradd -r -s /sbin/nologin {APP_USER}", label=f"สร้างผู้ใช้ {APP_USER} (ไม่ใช่ root)")
+        run(cli, f"mkdir -p {APP_DIR}/data && chown -R {APP_USER}:{APP_USER} {APP_DIR}/data && chmod 700 {APP_DIR}/data "
+                 f"&& chown root:{APP_USER} {env_path} && chmod 640 {env_path}", label="สิทธิ์ data/ และ .env")
+        sftp = cli.open_sftp()
+        with sftp.open(unit_path, "w") as fh:
+            fh.write(UNIT)
+        sftp.close()
     run(cli, "systemctl daemon-reload", label="daemon-reload")
     run(cli, f"systemctl enable {SERVICE}", check=False, label="enable service")
     run(cli, f"systemctl restart {SERVICE}", label="restart service")
 
-    print("\n===== ขั้นที่ 6: firewall (เฉพาะวงใน) =====")
-    run(cli, f"firewall-cmd --permanent --add-port={PORT_APP}/tcp", check=False, label="add-port")
-    run(cli, "firewall-cmd --reload", check=False, label="firewall reload")
-
-    print(f"\n===== ขั้นที่ 7: เปิด sub-path /{APP_NAME}/ บน 443 =====")
+    print(f"\n===== ขั้นที่ 6: เปิด sub-path /{APP_NAME}/ บน 443 =====")
     open_subpath(cli)
 
-    print("\n===== ขั้นที่ 8: ตรวจสอบ =====")
+    print("\n===== ขั้นที่ 7: ตรวจสอบ =====")
     run(cli, f"sleep 4; systemctl is-active {SERVICE}", check=False, label="service active?")
     run(cli, f"curl -sS -o /dev/null -w 'HTTP %{{http_code}}' http://127.0.0.1:{PORT_APP}/healthz",
         check=False, label="healthz ภายในเครื่อง")
