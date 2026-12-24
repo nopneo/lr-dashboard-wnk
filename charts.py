@@ -19,8 +19,9 @@ def _nice_max(v):
     return max(4, int(math.ceil(v / step) * step))
 
 
-def stacked_bar(months, width=760, height=440):
-    """months: [{ym, normal, complicated, referred}] · แท่งซ้อน ปกติ+แทรกซ้อน = คลอดที่ รพ. · ส่งต่อ = แท่งเล็กข้างกัน"""
+def stacked_bar(months, width=760, height=440, min_cell=0):
+    """months: [{ym, normal, complicated, referred}] · แท่งซ้อน ปกติ+แทรกซ้อน = คลอดที่ รพ. · ส่งต่อ = แท่งเล็กข้างกัน
+    min_cell > 0 (หน้าสาธารณะ) = เดือนที่มีส่วนย่อย 1 ถึง min_cell-1 ราย ไม่เขียนตัวเลขแยกส่วน เหลือเฉพาะยอดรวม"""
     left, right, top, bottom = 38, 8, 26, 34
     ph, pw = height - top - bottom, width - left - right
     peak = max([max(m["normal"] + m["complicated"] + m.get("uncoded", 0), m["referred"]) for m in months] or [0])
@@ -40,19 +41,21 @@ def stacked_bar(months, width=760, height=440):
         cx = left + slot * (i + 0.5)
         n, c, r, u = m["normal"], m["complicated"], m["referred"], m.get("uncoded", 0)
         x0 = cx - bw / 2 - (4 if r else 0)
+        hide = any(0 < v < min_cell for v in (c, u))
+        num = lambda v, hide=hide: "" if hide else f" {v}"
         parts.append('<g class="bar-col">')
         if n:
             parts.append(f'<rect x="{x0:.1f}" y="{y(n):.1f}" width="{bw:.1f}" height="{y(0) - y(n):.1f}" '
-                         f'fill="{C_NORMAL}" rx="2"><title>ปกติ {n}</title></rect>')
+                         f'fill="{C_NORMAL}" rx="2"><title>ปกติ{num(n)}</title></rect>')
         if c:
             parts.append(f'<rect x="{x0:.1f}" y="{y(n + c):.1f}" width="{bw:.1f}" height="{y(n) - y(n + c):.1f}" '
-                         f'fill="{C_COMPLICATED}" rx="2"><title>มีภาวะแทรกซ้อน {c}</title></rect>')
+                         f'fill="{C_COMPLICATED}" rx="2"><title>มีภาวะแทรกซ้อน{num(c)}</title></rect>')
         if u:
             parts.append(f'<rect x="{x0:.1f}" y="{y(n + c + u):.1f}" width="{bw:.1f}" height="{y(n + c) - y(n + c + u):.1f}" '
-                         f'fill="{C_UNCODED}" rx="2"><title>ยังไม่ลงรหัส Dx คลอด {u}</title></rect>')
+                         f'fill="{C_UNCODED}" rx="2"><title>ยังไม่ลงรหัส Dx คลอด{num(u)}</title></rect>')
         base = 0
         for v in (n, c, u):                                  # ตัวเลขในแท่ง เฉพาะเมื่อมีหลายส่วนและสูงพอ (ยอดรวมอยู่บนแท่งแล้ว)
-            if v and v != n + c + u and y(base) - y(base + v) >= 16:
+            if v and not hide and v != n + c + u and y(base) - y(base + v) >= 16:
                 parts.append(f'<text x="{x0 + bw / 2:.1f}" y="{(y(base) + y(base + v)) / 2 + 4:.1f}" text-anchor="middle" class="seg">{v}</text>')
             base += v
         total = n + c + u
@@ -60,7 +63,7 @@ def stacked_bar(months, width=760, height=440):
         if r:
             rw = max(8.0, bw * 0.34)
             parts.append(f'<rect x="{x0 + bw + 3:.1f}" y="{y(r):.1f}" width="{rw:.1f}" height="{y(0) - y(r):.1f}" '
-                         f'fill="{C_REFERRED}" rx="2"><title>ส่งต่อ {r}</title></rect>')
+                         f'fill="{C_REFERRED}" rx="2"><title>ส่งต่อ{num(r, 0 < r < min_cell)}</title></rect>')
         parts.append(f'<text x="{cx:.1f}" y="{height - 12}" text-anchor="middle" class="axis">{escape(month_label(m["ym"]))}</text>')
         parts.append("</g>")
     parts.append("</svg>")

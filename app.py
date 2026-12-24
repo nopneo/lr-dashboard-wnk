@@ -22,9 +22,12 @@ from flask import Flask, abort, flash, g, redirect, render_template, request, se
 import audit
 import charts
 import db
+import hosxp_auth
+import login_notify
 import listing
 import loader
 import metrics
+import privacy
 import queries
 import render
 import store
@@ -143,6 +146,9 @@ def _nets(spec):
 
 CF_NETS = _nets(os.getenv("LR_CF_RANGES", _CF_DEFAULT))
 LAN_NETS = _nets(os.getenv("LR_LAN_NETS", ""))      # เครือข่ายเพิ่มเติมที่นับเป็น "ใน รพ."
+#: IP ภายในมาตรฐาน — ระบุเอง ไม่ใช้ ip.is_private ที่นับช่วงสาธารณะบางช่วงเป็น private ด้วย
+#: (เช่น 198.18.0.0/15, 203.0.113.0/24)
+PRIVATE_NETS = _nets("10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128,fc00::/7")
 
 
 def _is_cf(ip):
@@ -169,11 +175,13 @@ def _from_lan():
         ip = ipaddress.ip_address((_client_ip() or "").strip())
     except ValueError:
         return False
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
     if any(ip in n for n in LAN_NETS):
         return True
     if request.headers.get("CF-Connecting-IP", "").strip():
         return False
-    return ip.is_private or ip.is_loopback
+    return any(ip in n for n in PRIVATE_NETS)
 
 
 def _check_allowed():
@@ -283,6 +291,8 @@ THAI_MONTHS = ("", "มกราคม", "กุมภาพันธ์", "ม�
 
 @app.template_filter("num")
 def _num_filter(v):
+    if isinstance(v, str):          # "<5" จาก privacy.py (หน้าสาธารณะ)
+        return v
     return "—" if v is None else f"{v:,}"
 
 
@@ -308,12 +318,27 @@ def _export_ready():
         return False
 
 
+def _public_view():
+    """คนนอก รพ. ที่ไม่ได้ login → ช่วงกำหนดเองปัดเป็นเดือนเต็ม และช่องอ่อนไหวที่น้อยกว่า 5 แสดง "<5" (privacy.py)
+    public=1 = บังคับโหมดสาธารณะ (ใช้ตอนส่งออกไฟล์ให้คนนอก เพราะ chromium เรียกหน้าเว็บจาก 127.0.0.1 ซึ่งนับเป็น LAN)"""
+    if not privacy.enabled():
+        return False
+    if request.args.get("public") == "1":
+        return True
+    if _from_lan():
+        return False
+    return not (list_enabled() and _load_user())
+
+
 @app.route("/")
 def index():
     d1, d2, fy = resolve_range(request.args)
+    public = _public_view()
+    if public and fy is None:
+        d1, d2 = privacy.month_window(d1, d2)
     ctx = build_context(d1, d2, fy)
-    return render_template("dashboard.html", d=ctx, fy=fy, fy_list=fy_options(n=8), export_ready=_export_ready(),
-                           print_mode=request.args.get("print") == "1")
+    return render_template("dashboard.html", d=privacy.public_ctx(ctx) if public else ctx, fy=fy, fy_list=fy_options(n=8),
+                           export_ready=_export_ready(), print_mode=request.args.get("print") == "1", public_view=public)
 
 
 @app.route("/yearly")
@@ -321,8 +346,11 @@ def yearly():
     cfg = load_config()
     years = fy_options(n=6)[::-1]   # 5 ปีงบที่ผ่านมา + ปีปัจจุบัน (ครอบคลุมปีเดียวกับ kpi.jpg)
     table = metrics.yearly_table(lambda a, b: _data(a, b, cfg), years, cfg)
+    public = _public_view()
+    if public:
+        table = privacy.public_yearly(table)
     today = date.today()
-    return render_template("yearly.html", t=table, print_mode=request.args.get("print") == "1",
+    return render_template("yearly.html", t=table, public_view=public, print_mode=request.args.get("print") == "1",
                            partial_years=[y for y in years if fy_range(y)[1] > today],
                            year_errors=[(y, e) for y, e in zip(years, table["errors"]) if e])
 
@@ -343,6 +371,8 @@ def check_page():
 
 #: login ผิดเกินจำนวนนี้ใน LOGIN_WINDOW นาที → ปฏิเสธชั่วคราว (ตามชื่อผู้ใช้ / ตาม IP)
 LOGIN_MAX_USER, LOGIN_MAX_IP, LOGIN_WINDOW = 10, 30, 15
+#: ใน รพ. ใช้รหัส HOSxP เข้าได้ (ผู้ใช้ HOSxP ที่ยังไม่มีบัญชี → สร้างบัญชีทั่วไปให้) · LR_HOSXP_LOGIN=0 เพื่อปิด
+HOSXP_LOGIN = os.getenv("LR_HOSXP_LOGIN", "1") == "1"
 
 
 def list_enabled():
@@ -381,6 +411,14 @@ def _load_user():
     return g.user
 
 
+#: แจ้งเตือนการเข้าระบบเข้ากลุ่ม LINE (MOPH Notify) — ตั้งค่าที่ /notify (ปิดไว้เป็นค่าเริ่มต้น)
+#: เปิดหน้าตั้งค่าได้: ผู้ดูแลของแอป (is_admin) หรือชื่อใน LR_NOTIFY_ADMINS · เฉพาะเครื่องใน รพ.
+login_notify.init(app, data_dir=store.DATA_DIR, title="LR Dashboard",
+                  current_user=lambda: (_load_user() or {}).get("username"), from_lan=lambda: _from_lan(),
+                  is_admin=lambda: bool((_load_user() or {}).get("is_admin")), admins=lambda: os.getenv("LR_NOTIFY_ADMINS", ""),
+                  known_user=lambda n: n == PASSKEY_USER["username"] or store.find_user(n) is not None)
+
+
 def _audit_log(action, detail=None):
     store.log(g.user["username"] if g.get("user") else None, action, detail, _client_ip())
 
@@ -412,7 +450,7 @@ def _check_csrf():
 @app.context_processor
 def _list_ctx():
     return {"list_on": list_enabled(), "csrf_token": _csrf_token if list_enabled() else (lambda: ""),
-            "user": g.get("user"), "passkey_on": bool(_passkey())}
+            "user": g.get("user"), "passkey_on": bool(_passkey()), "hosxp_on": HOSXP_LOGIN}
 
 
 def _safe_next(nxt):
@@ -431,6 +469,7 @@ def login():
     if request.method == "POST":
         _check_csrf()
         by_passkey = "passkey" in request.form
+        via = None
         username = "passkey" if by_passkey else request.form.get("username", "").strip()[:64]
         by_user, by_ip = store.recent_failures(username, _client_ip(), LOGIN_WINDOW)
         if by_user >= LOGIN_MAX_USER or by_ip >= LOGIN_MAX_IP:
@@ -441,7 +480,14 @@ def login():
             ok = bool(want) and hmac.compare_digest(request.form.get("passkey", "").encode(), want.encode())
             u = dict(PASSKEY_USER) if ok else None
         else:
-            u = store.check_login(username, request.form.get("password", ""))
+            pw = request.form.get("password", "")
+            u = store.check_login(username, pw)
+            if u is None and HOSXP_LOGIN and _from_lan() and username and username != PASSKEY_USER["username"]:
+                # รหัส HOSxP (ตรวจสดทุกครั้ง) · มีบัญชีแล้ว = สิทธิ์ตามบัญชี · ยังไม่มี = สร้างบัญชีทั่วไปให้ · ปิดไว้ = ไม่ให้เข้า
+                row = store.find_user(username)
+                name = hosxp_auth.check(username, pw, db.fetch_one) if row is None or row["active"] else None
+                if name and name != PASSKEY_USER["username"]:
+                    u, via = store.hosxp_account(username, name)
         if u:
             session.clear()
             session.permanent = True
@@ -450,9 +496,12 @@ def login():
             else:
                 session["uid"] = u["id"]
             g.user = u
-            _audit_log("login")
+            _audit_log("login", via)
+            login_notify.record("new" if via == "hosxp_new" else "ok", u["username"], _client_ip(),
+                                via="passkey" if by_passkey else via, admin=bool(u.get("is_admin")))
             return redirect(_safe_next(request.args.get("next") or "") or url_for("list_index"))
         store.log(username, "login_fail", ip=_client_ip())
+        login_notify.record("fail", username, _client_ip())
         flash("passkey ไม่ถูกต้อง" if by_passkey else "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
     return render_template("login.html")
 
@@ -543,10 +592,12 @@ def export(fmt):
         return {"error": "รองรับเฉพาะ png, jpg, pdf" if EXPORT_ENABLED else "ปิดการส่งออกไฟล์"}, 404
     # ส่งออกเฉพาะ "ปีงบ" (ไม่รับ d1/d2 เอง) — หน้านี้ไม่ต้อง login จึงจำกัดจำนวนชุดที่ต้องเรนเดอร์ (chromium หนัก)
     fy = _parse_fy(request.args.get("fy")) or current_fy()
-    qs = urllib.parse.urlencode({"fy": fy, "print": "1"})
+    public = _public_view()
+    qs = urllib.parse.urlencode({"fy": fy, "print": "1", **({"public": "1"} if public else {})})
     url = f"http://127.0.0.1:{os.getenv('PORT', '5400')}/?{qs}"
     name = f"lr_{fy}.{fmt}"
-    blob = _export_cache.get(name, EXPORT_CACHE_TTL)
+    cache_key = name + ("|public" if public else "")            # ไฟล์ของคนนอกต้องไม่ได้ฉบับเต็มจาก cache
+    blob = _export_cache.get(cache_key, EXPORT_CACHE_TTL)
     if blob is not None:
         return send_file(BytesIO(blob), mimetype=MIME[fmt], as_attachment=True, download_name=name)
     if not _render_lock.acquire(timeout=EXPORT_WAIT):
@@ -556,7 +607,7 @@ def export(fmt):
             out = os.path.join(tmp, name)
             render.render_to(fmt, url, out)
             blob = open(out, "rb").read()
-        _export_cache.set(name, blob)
+        _export_cache.set(cache_key, blob)
         return send_file(BytesIO(blob), mimetype=MIME[fmt], as_attachment=True, download_name=name)
     except (Exception, SystemExit) as e:                         # noqa: BLE001 — SystemExit = ไม่พบ Chrome (ห้ามทำ worker ตาย)
         app.logger.exception("export failed")

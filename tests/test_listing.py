@@ -54,6 +54,22 @@ def test_table_rows_have_identifiers_and_dx_only_from_that_mother():
         date(2026, 1, 2), "000123", "b", "นางทดสอบ ตัวอย่าง", "O72, O80")
 
 
+def test_table_details_and_per_infant_values():
+    d = fixture_data()
+    _, rows = listing.table(["b"], d, {}, {"b": {"ga": 39, "tbl": 650}})
+    r = rows[0]
+    assert r["ga"] == "39" and r["tbl"] == "650"
+    assert r["apgar1"] and r["weight"]                          # มาจากทารกของแม่คนนี้ใน fixture
+    _, rows = listing.table(["b"], d, {})                       # ไม่มี details (query ล้ม) → ช่องว่าง ไม่ error
+    assert rows[0]["ga"] == "" and rows[0]["tbl"] == ""
+
+
+def test_per_infant_twins_and_missing():
+    kids = [{"apgar1": 8}, {"apgar1": None}]
+    assert listing._per_infant(kids, "apgar1") == "8 / -"
+    assert listing._per_infant([{"apgar1": None}], "apgar1") == ""
+
+
 def test_table_missing_name_does_not_crash():
     d = fixture_data()
     _, rows = listing.table(["a"], d, {})

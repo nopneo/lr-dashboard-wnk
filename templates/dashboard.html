@@ -17,6 +17,7 @@
 </div>
 {% include "_audit_bar.html" %}
 {% endif %}
+{% if public_view %}<div class="note-bar">{{ icon('shield', 18) }}<span>ข้อมูลสาธารณะ: ช่วงที่กำหนดเองปัดเป็นเดือนเต็ม · ตัวเลขภาวะแทรกซ้อน/โรคติดเชื้อ/การเสียชีวิตที่มีน้อยกว่า 5 ราย แสดงเป็น “&lt;5” (เครื่องในโรงพยาบาลหรือผู้ที่ login แล้วเห็นตัวเลขเต็ม)</span></div>{% endif %}
 {% if d.errors %}<div class="err-bar">อ่านข้อมูลบางส่วนไม่ได้: {{ d.errors|join(', ') }} — ตัวเลขที่เกี่ยวข้องอาจต่ำกว่าความจริง</div>{% endif %}
 {% if d.partial or d.uncoded %}<div class="note-bar">{{ icon('info', 18) }}<span>
   {% if d.partial %}ช่วงนี้ยังไม่สิ้นสุด ตัวเลขเป็นยอดสะสมถึงปัจจุบัน จึงไม่เทียบกับปีงบก่อน{% endif %}{% if d.partial and d.uncoded %} · {% endif %}

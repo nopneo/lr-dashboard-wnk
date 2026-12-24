@@ -206,6 +206,7 @@ def test_csv_export_content_headers_and_audit(client):
     lines = raw.decode("utf-8-sig").splitlines()
     assert lines[0].split(",")[:3] == ["วันที่คลอด", "HN", "AN"]
     assert any("6900001" in ln and "000777" in ln and "นางทดสอบ ตัวอย่าง" in ln for ln in lines[1:])
+    assert "GA (สัปดาห์)" in lines[0] and any(",39,250," in ln for ln in lines[1:])
     assert ("export_list", "k=normal") == next((a["action"], a["detail"].split(" ")[0]) for a in store.audit("nurse1")
                                                 if a["action"] == "export_list")
 

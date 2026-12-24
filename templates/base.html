@@ -20,6 +20,7 @@
   {{ nav('yearly', 'table', 'ผลงานรายปี', request.endpoint == 'yearly') }}
   {% if list_on %}{{ nav('list_index', 'users', 'รายชื่อ', request.endpoint in ('list_index', 'list_page', 'login')) }}{% endif %}
   {% if check_allowed %}{{ nav('check_page', 'shield', 'ตรวจข้อมูลก่อนใช้', request.endpoint == 'check_page') }}{% endif %}
+  {% if login_notify_allowed() %}{{ nav('login_notify_page', 'bell', 'ตั้งค่าแจ้งเตือน', False) }}{% endif %}
   {% if user %}<form method="post" action="{{ url_for('logout') }}" class="nav-out"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button type="submit">{{ icon('logout', 20) }}<span>ออกจากระบบ ({{ user.display }})</span></button></form>{% endif %}
 </nav>
 {% endif %}
