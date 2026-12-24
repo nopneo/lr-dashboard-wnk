@@ -10,3 +10,7 @@ dist/
 .claude/
 
 video/
+
+# ภาพอ้างอิงที่มีสถิติจริง — repo นี้เป็นสาธารณะ ห้าม commit
+kpi.jpg
+S__*.jpg
