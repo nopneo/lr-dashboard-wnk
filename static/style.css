@@ -1,106 +1,133 @@
-/* LR Dashboard — โทนน้ำเงิน–ฟ้า · ฟอนต์ Sarabun (เนื้อหา) / Kanit (หัวข้อ) โหลดจากเครื่องเอง */
+/* LR Dashboard — กรมท่า–ฟ้า เมนูซ้าย การ์ดหัวสี · ฟอนต์ Sarabun (เนื้อหา) / Kanit (หัวข้อ/ตัวเลข) โหลดจากเครื่องเอง */
 @font-face { font-family: "Sarabun"; font-weight: 400; src: url("fonts/Sarabun-Regular.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "Sarabun"; font-weight: 600; src: url("fonts/Sarabun-SemiBold.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "Kanit"; font-weight: 500; src: url("fonts/Kanit-Medium.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "Kanit"; font-weight: 600; src: url("fonts/Kanit-SemiBold.ttf") format("truetype"); font-display: swap; }
 
 :root {
-  --navy: #0d3b78; --blue: #1565c0; --sky: #e8f1fb; --ink: #1c2a3d; --muted: #5d6b80; --line: #d9e2ee;
-  --bg: #f3f6fb; --card: #ffffff;
-  --c-normal: #1e88e5; --c-comp: #ec6b9a; --c-ref: #f5a623;
+  --navy: #0b2f6b; --navy-2: #0a2453; --blue: #1766d1; --sky: #eaf3fe; --ink: #14243d; --muted: #55657d; --line: #dbe5f2;
+  --bg: #eef4fb; --card: #fff; --shadow: 0 1px 2px rgba(11, 47, 107, .05), 0 6px 18px rgba(11, 47, 107, .07);
+  --c-normal: #2f86eb; --c-comp: #e8568c; --c-ref: #f59e0b; --c-unc: #94a3b8;   /* ตรงกับ charts.py */
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Sarabun", system-ui, sans-serif; }
 h1, h2, h3 { font-family: "Kanit", "Sarabun", sans-serif; margin: 0; font-weight: 500; }
 a { color: var(--blue); }
-code { background: #eef2f8; padding: 1px 6px; border-radius: 4px; font-size: .92em; }
+:focus-visible { outline: 3px solid #7db7ff; outline-offset: 2px; }
+code { background: #e9f0f9; padding: 1px 6px; border-radius: 4px; font-size: .92em; overflow-wrap: anywhere; }
 .ico { flex: none; vertical-align: middle; }
 .muted { color: var(--muted); font-size: 14px; }
 .muted-t { fill: var(--muted); font-size: 16px; font-family: "Sarabun", sans-serif; }
 
-/* ---------------------------------------------------------- header */
-.top { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: linear-gradient(100deg, var(--navy), var(--blue)); color: #fff; }
+/* ---------------------------------------------------------- header + เมนูซ้าย */
+.top { display: flex; align-items: center; gap: 14px; padding: 12px 24px; color: #fff; background: linear-gradient(100deg, var(--navy-2), var(--navy) 45%, #1558b5); }
 .logo { width: 54px; height: 54px; object-fit: contain; background: #fff; border-radius: 50%; padding: 3px; }
-.brand { display: grid; line-height: 1.25; } .brand b { font: 500 19px "Kanit", sans-serif; } .brand span { font-size: 14px; opacity: .85; }
-.title { margin-left: auto; text-align: right; } .title h1 { font-size: 26px; }
-.tabs { display: flex; gap: 4px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; }
-.tabs a { padding: 12px 16px; text-decoration: none; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 600; }
-.tabs a.on { color: var(--blue); border-color: var(--blue); }
-main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 8px; display: grid; gap: 18px; }
-footer { max-width: 1280px; margin: 0 auto; padding: 12px 24px 28px; color: var(--muted); font-size: 13px; }
+.brand { display: grid; line-height: 1.3; } .brand b { font: 500 19px/1.3 "Kanit", sans-serif; } .brand span { font-size: 14px; color: #cfe0f8; }
+.title { display: flex; align-items: center; gap: 12px; margin-left: 10px; padding-left: 24px; border-left: 1px solid rgba(255, 255, 255, .3); } .title h1 { font-size: 26px; line-height: 1.3; }
+.shell { display: flex; align-items: stretch; min-height: calc(100vh - 78px); }
+.side { flex: 0 0 216px; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: linear-gradient(180deg, var(--navy), var(--navy-2)); }
+.side a, .side button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 10px 14px; border: 0; border-radius: 10px; background: none; color: #dbe8fb; font: 500 16px/1.35 "Kanit", sans-serif; text-align: left; text-decoration: none; cursor: pointer; }
+.side a:hover, .side button:hover { background: rgba(255, 255, 255, .1); }
+.side a.on { background: #2a8bf2; color: #fff; }
+.nav-out { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .18); }
+.content { flex: 1; min-width: 0; }
+main { max-width: 1320px; margin: 0 auto; padding: 18px 24px 8px; display: grid; gap: 16px; } main > * { min-width: 0; }
+footer { max-width: 1320px; margin: 0 auto; padding: 10px 24px 24px; color: var(--muted); font-size: 13px; }
 
-/* ---------------------------------------------------------- toolbar / banners */
-.bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.bar select, button { font: inherit; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
-button { background: var(--blue); color: #fff; border-color: var(--blue); cursor: pointer; }
-.range { color: var(--muted); }
-.audit-bar > div, .err-bar { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 10px 16px; font-size: 15px; }
-.audit-bar > div { background: #fff8e1; border: 1px solid #ffcc80; color: #6d4c00; }
-.err-bar { background: #fdecea; border: 1px solid #f5a3a3; color: #7f1d1d; }
-body.print .audit-bar { display: none; }
+/* ---------------------------------------------------------- toolbar / แถบแจ้ง */
+.bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; } .bar form { display: contents; }
+.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 14px; background: #fff; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; color: var(--navy); }
+.pill select { font: 600 16px "Sarabun", sans-serif; padding: 5px 8px; border: 0; border-radius: 6px; background: var(--sky); color: var(--navy); }
+.range { color: var(--muted); } .acts { margin-left: auto; display: flex; gap: 8px; }
+.btn, button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 7px 16px; border: 1px solid var(--blue); border-radius: 10px; background: var(--blue); color: #fff; font: 600 16px "Sarabun", sans-serif; text-decoration: none; cursor: pointer; }
+.btn:hover, main button:hover, .login button:hover { background: #1155b0; } .btn.ghost { background: #fff; color: var(--blue); } .btn.ghost:hover { background: var(--sky); }
+.audit-bar > div, .err-bar, .note-bar { display: flex; gap: 10px; align-items: flex-start; border-radius: 10px; padding: 9px 14px; font-size: 15px; border: 1px solid; }
+.audit-bar .ico, .note-bar .ico { margin-top: 2px; }
+.audit-bar > div { background: #fff8e1; border-color: #f3d27a; color: #614300; }
+.err-bar { background: #fdecea; border-color: #f0a9a9; color: #7f1d1d; } .note-bar { background: var(--sky); border-color: #c5dcf7; color: var(--navy); }
 
-/* ---------------------------------------------------------- KPI cards */
-.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-.card { position: relative; border-radius: 16px; padding: 16px 18px 12px; color: #fff; box-shadow: 0 6px 16px rgba(13, 59, 120, .14); display: grid; gap: 2px; }
-.card h2 { font-size: 17px; padding-right: 44px; }
-.card .ci { position: absolute; right: 14px; top: 14px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .25); display: grid; place-items: center; }
-.card .big { margin: 4px 0 0; font: 600 40px/1.1 "Kanit", sans-serif; } .card .big small { font-size: 18px; font-weight: 500; opacity: .9; }
-.card .delta { margin: 0; font-size: 14px; opacity: .92; min-height: 21px; }
-.c-mothers { background: linear-gradient(135deg, #1565c0, #1e88e5); } .c-normal { background: linear-gradient(135deg, #00897b, #26a69a); }
-.c-abnormal { background: linear-gradient(135deg, #d6457c, #ec6b9a); } .c-referred { background: linear-gradient(135deg, #e08a00, #f5a623); }
+/* ---------------------------------------------------------- การ์ด KPI: หัวสี + ตัวเลขกรมท่าบนพื้นอ่อน */
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.card { --c: var(--navy); --t: #e6eefb; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); background: linear-gradient(180deg, #fff, var(--t)); border: 1px solid var(--t); }
+.card h2 { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px 6px 8px; background: var(--c); color: #fff; font-size: 18px; line-height: 1.3; }
+.card .ci { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: rgba(255, 255, 255, .2); }
+.card .big { margin: 10px 18px 0; font: 600 46px/1.1 "Kanit", sans-serif; color: var(--navy-2); } .big small { margin-left: 8px; font-size: 18px; font-weight: 500; color: var(--muted); }
+.card .delta { margin: 4px 18px 14px; font-size: 14px; color: var(--muted); min-height: 21px; }
+.c-mothers { --c: #0b3f94; --t: #e6eefb; } .c-normal { --c: #1a6fd6; --t: #e6f2fe; } .c-abnormal { --c: #c93a72; --t: #fdeaf2; } .c-referred { --c: #b45f06; --t: #fff3df; }
 
-/* ---------------------------------------------------------- panels */
-.two { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; align-items: start; }
-.panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
-.panel h3 { font-size: 18px; margin-bottom: 8px; color: var(--navy); }
-.key { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin-bottom: 4px; align-items: center; }
-.key i, .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; }
-.chart { width: 100%; height: auto; display: block; } .donut { width: min(260px, 100%); display: block; margin: 0 auto; }
-.chart .grid { stroke: var(--line); stroke-width: 1; } .chart .axis, .donut .axis { fill: var(--muted); font-size: 12px; font-family: "Sarabun", sans-serif; }
-.chart .val { fill: var(--ink); font: 600 13px "Sarabun", sans-serif; } .donut .d-total { fill: var(--ink); font: 600 34px "Kanit", sans-serif; }
-.legend { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; font-size: 15px; }
-.two.q { grid-template-columns: 2fr 1fr; }
-.qgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.qt { background: var(--sky); border-radius: 12px; padding: 10px 12px; display: grid; gap: 0; }
-.qt span { font-size: 14px; color: var(--muted); } .qt b { font: 600 24px "Kanit", sans-serif; color: var(--navy); } .qt b small { font-size: 13px; font-weight: 400; color: var(--muted); }
-.qt em { font-style: normal; font-size: 12px; color: var(--muted); }
-.big.blue { font: 600 44px "Kanit", sans-serif; color: var(--blue); margin: 4px 0; } .big.blue small { font-size: 18px; font-weight: 500; color: var(--muted); }
+/* ---------------------------------------------------------- กล่อง + กราฟ */
+.two { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 16px; }
+.panel { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px 16px; box-shadow: var(--shadow); }
+.panel h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 18px; line-height: 1.4; margin-bottom: 12px; color: var(--navy); }
+.panel h3 > .ico { color: var(--blue); } .panel h3 .btn { margin-left: auto; font-size: 15px; }
+.panel > p.muted { margin: 12px 0 0; }
+.key { display: flex; gap: 4px 18px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.key i, .legend i { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; }
+.k-normal { background: var(--c-normal); } .k-comp { background: var(--c-comp); } .k-unc { background: var(--c-unc); } .k-ref { background: var(--c-ref); }
+.chart { width: 100%; height: auto; display: block; } .donut { width: min(230px, 100%); display: block; margin: 0 auto; }
+.chart .grid { stroke: #e4ecf6; stroke-width: 1; } .chart .axis, .donut .axis { fill: var(--muted); font-size: 12.5px; font-family: "Sarabun", sans-serif; }
+.chart .val { fill: var(--navy-2); font: 600 14px "Kanit", sans-serif; } .chart .seg { fill: #fff; font: 600 12px "Kanit", sans-serif; } .donut .d-total { fill: var(--navy-2); font: 600 38px "Kanit", sans-serif; }
+.legend { list-style: none; padding: 0; margin: 12px 0 0; font-size: 15px; }
+.legend li { display: flex; align-items: center; padding: 5px 0; border-top: 1px solid #edf2f9; } .legend b { margin-left: auto; font: 600 17px "Kanit", sans-serif; } .legend em { width: 52px; text-align: right; font-style: normal; color: var(--muted); }
 
-/* ---------------------------------------------------------- tables / check */
+/* ---------------------------------------------------------- ตัวชี้วัดคุณภาพ / ทารก */
+.qgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.qt { background: var(--sky); border-radius: 10px; padding: 10px 14px; display: grid; align-content: start; }
+.qt span { font-weight: 600; font-size: 15px; } .qt b { font: 600 28px/1.25 "Kanit", sans-serif; color: var(--navy); } .qt b small { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.qt em { font-style: normal; font-size: 14px; color: var(--muted); }
+.qt.zero { background: #f5f8fc; } .qt.zero b { color: #66758c; }
+.qt .alt { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(11, 47, 107, .12); } .qt .alt.diff { color: #8a4b00; font-weight: 600; }
+.facts { margin: 0; } .facts div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 2px; border-bottom: 1px solid #edf2f9; }
+.facts dd { margin: 0; font: 600 20px/1.3 "Kanit", sans-serif; color: var(--navy); } .facts .hot { margin-top: 10px; padding: 9px 14px; border: 0; border-radius: 10px; background: var(--sky); font-weight: 600; color: var(--navy); }
+
+/* ---------------------------------------------------------- ตาราง */
 .wide { overflow-x: auto; }
 .yt, .ft { border-collapse: collapse; width: 100%; font-size: 16px; }
-.yt th { background: #d98e8e; color: #fff; text-align: left; padding: 8px 12px; } .yt th:not(:first-child), .n { text-align: right; }
-.yt th { background: var(--navy); }
-.yt td { padding: 7px 12px; border-bottom: 1px solid var(--line); } .yt tr.sub td:first-child { padding-left: 30px; color: var(--muted); }
-.nodata { color: var(--muted); font-size: 14px; }
-.lead { margin: 0; color: var(--muted); }
-.chk { display: grid; gap: 6px; } .chk p { margin: 0; }
-.ft th { text-align: left; font-size: 13px; color: var(--muted); padding: 3px 8px; } .ft td { padding: 3px 8px; border-top: 1px solid var(--line); }
-.chip { font: 600 12px "Sarabun", sans-serif; padding: 2px 9px; border-radius: 99px; margin-right: 8px; vertical-align: middle; background: #e3f4ea; color: #1b6b3a; }
-.s-warn .chip { background: #fff1d6; color: #8a5a00; } .s-bad .chip { background: #fde0e0; color: #8a1c1c; }
+.yt thead th { background: var(--navy); color: #fff; font: 500 16px/1.35 "Kanit", sans-serif; text-align: left; padding: 9px 14px; white-space: nowrap; } .yt thead th:first-child { border-radius: 8px 0 0 0; } .yt thead th:last-child { border-radius: 0 8px 0 0; }
+.yt thead th:not(:first-child), .n { text-align: right; } .n { font-variant-numeric: tabular-nums; }
+.yt th small { font-weight: 400; color: #cfe0f8; }
+.yt td { padding: 8px 14px; border-bottom: 1px solid #e8eef7; } .yt tbody tr:hover td { background: #f5f9fe; }
+.yt td.n { font-weight: 600; } .yt td.zero { font-weight: 400; color: #66758c; }
+.yt .grp th { text-align: left; padding: 9px 14px; background: var(--sky); color: var(--navy); font: 500 16px "Kanit", sans-serif; }
+.yt tr.sub td:first-child { padding-left: 34px; color: var(--muted); }
+.nodata { color: var(--muted); font-size: 14px; font-weight: 400; }
+/* หน้ารายชื่อ: หัวตารางชิดซ้ายตรงกับข้อมูล · คอลัมน์ตัวเลขทางคลินิก (5–9) จัดกึ่งกลางทั้งหัวและข้อมูล */
+.yt.lt thead th, .yt.lt td { text-align: left; } .yt.lt td { white-space: nowrap; } .yt.lt td:last-child { white-space: normal; min-width: 140px; }
+.yt.lt thead th:nth-child(n+5):nth-child(-n+9), .yt.lt td:nth-child(n+5):nth-child(-n+9) { text-align: center; }
+.count { font-size: 15px; padding: 1px 12px; border-radius: 99px; background: var(--sky); }
 
-/* ---------------------------------------------------------- responsive */
-@media (max-width: 980px) { .cards { grid-template-columns: repeat(2, 1fr); } .two, .two.q { grid-template-columns: 1fr; } .qgrid { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 560px) {
-  .top { padding: 10px 16px; flex-wrap: wrap; } .title { margin-left: 0; text-align: left; width: 100%; } .title h1 { font-size: 21px; }
-  main, .tabs, footer { padding-left: 16px; padding-right: 16px; } .cards { gap: 10px; } .card .big { font-size: 32px; } .card h2 { font-size: 15px; padding-right: 36px; }
+/* ---------------------------------------------------------- /check */
+.lead { margin: 0; color: var(--muted); } .sum { display: flex; flex-wrap: wrap; gap: 8px 22px; font-weight: 600; } .sum .chip { font-style: normal; }
+.chk p { margin: 8px 0; overflow-wrap: anywhere; } .chk summary { cursor: pointer; font: 500 17px/1.5 "Kanit", sans-serif; color: var(--navy); }
+.ft th:not(.n) { text-align: left; } .ft th { font-size: 14px; color: var(--muted); padding: 4px 8px; } .ft td { padding: 5px 8px; border-top: 1px solid #e8eef7; overflow-wrap: anywhere; } .ft .n { white-space: nowrap; }
+.ft tr.flag td { background: #fff8e6; } .ft tr.flag .n { font-weight: 600; color: #8a4b00; }
+.chip { display: inline-block; font: 600 13px/1.5 "Sarabun", sans-serif; padding: 1px 10px; border-radius: 99px; margin-right: 8px; background: #dff3e7; color: #14603a; }
+.s-warn .chip { background: #ffecc7; color: #7a4a00; } .s-bad .chip { background: #fde0e0; color: #8a1c1c; }
+
+/* ---------------------------------------------------------- login / รายชื่อ */
+.login { max-width: 420px; margin: 0 auto; padding: 40px 20px; display: grid; gap: 12px; text-align: center; } .login p { margin: 0; }
+.login-logo { width: 84px; height: 84px; object-fit: contain; margin: 0 auto; } .login h1 { color: var(--navy); }
+.login-card { display: grid; gap: 12px; text-align: left; } .login-card label { display: grid; gap: 4px; font-weight: 600; }
+.login-card input { font: inherit; min-height: 44px; padding: 9px 12px; border: 1px solid #b9c9de; border-radius: 8px; }
+.klist { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+.klist a { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 100%; min-height: 48px; padding: 10px 14px; background: var(--sky); border-radius: 10px; text-decoration: none; color: var(--navy); font-weight: 600; } .klist a:hover { background: #d8e9fd; }
+.back { margin: 0; } .back a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; text-decoration: none; }
+
+/* ---------------------------------------------------------- จอเล็ก: เมนูซ้ายเป็นแถบบน */
+@media (max-width: 1100px) { .two { grid-template-columns: minmax(0, 1fr); } .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .qgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 980px) {
+  .shell { display: block; } .side { flex-direction: row; overflow-x: auto; padding: 8px 12px; } .side a, .side button { width: auto; white-space: nowrap; padding: 8px 14px; } .nav-out { margin: 0; padding: 0; border: 0; }
 }
-@media print { .tabs, .bar, .audit-bar, footer { display: none; } body { background: #fff; } }
+@media (max-width: 640px) {
+  .top { padding: 10px 16px; gap: 10px; flex-wrap: wrap; } .logo { width: 44px; height: 44px; } .title { width: 100%; margin: 0; padding: 0; border: 0; } .title h1 { font-size: 21px; }
+  main { padding: 14px 12px 8px; gap: 12px; } footer { padding: 8px 12px 20px; } .cards { gap: 10px; } .panel { padding: 12px; } .panel h3 .btn, .acts { margin-left: 0; }
+  .card h2 { font-size: 15px; gap: 8px; min-height: 56px; } .card .ci { width: 34px; height: 34px; } .card .ci .ico { width: 22px; } .card .big { margin: 8px 12px 0; font-size: 36px; } .card .delta { margin: 2px 12px 12px; }
+  .chart-scroll { overflow-x: auto; } .chart-scroll .chart { min-width: 600px; }
+  .yt td, .yt thead th { padding: 7px 10px; } .yt:not(.lt) td:first-child { min-width: 170px; }
+}
+@media (max-width: 380px) { .qgrid { grid-template-columns: minmax(0, 1fr); } }
 
-/* ---------------------------------------------------------- login / list */
-.login { max-width: 420px; margin: 0 auto; padding: 40px 20px; display: grid; gap: 12px; text-align: center; }
-.login-logo { width: 84px; height: 84px; object-fit: contain; margin: 0 auto; }
-.login h1 { color: var(--navy); }
-.login-card { display: grid; gap: 12px; text-align: left; }
-.login-card label { display: grid; gap: 4px; font-weight: 600; }
-.login-card input { font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; }
-.klist { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-.klist a { display: block; padding: 10px 14px; background: var(--sky); border-radius: 10px; text-decoration: none; color: var(--navy); font-weight: 600; }
-.nav-out { margin-left: auto; display: flex; align-items: center; }
-.linkbtn { background: none; border: 0; color: var(--blue); padding: 8px 4px; cursor: pointer; text-decoration: underline; }
-
-.note-bar { background: var(--sky); border: 1px solid var(--line); color: var(--navy); border-radius: 12px; padding: 9px 16px; font-size: 15px; }
-.yt th small { font-weight: 400; opacity: .85; }
-
-.btn { display: inline-block; padding: 7px 12px; border-radius: 8px; background: var(--blue); color: #fff; text-decoration: none; }
+/* ---------------------------------------------------------- ส่งออก (?print=1) / พิมพ์ */
+body.print .audit-bar { display: none; } body.print .shell { min-height: 0; }
+@media print { .side, .bar form, .acts, .audit-bar, footer { display: none; } body { background: #fff; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .panel, .card { break-inside: avoid; box-shadow: none; } }

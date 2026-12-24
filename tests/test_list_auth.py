@@ -15,6 +15,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(lr_app.app, "secret_key", "test-secret-key")
     monkeypatch.setattr(loader, "load_data", lambda d1, d2, cfg: fake_data())
     monkeypatch.setattr(queries, "case_names", lambda ans: {"6900001": {"hn": "000777", "name": "นางทดสอบ ตัวอย่าง"}})
+    monkeypatch.setattr(queries, "case_details", lambda ans: {"6900001": {"ga": 39, "tbl": 250}})
     store.add_user("nurse1", "correct-horse-1", "พยาบาล LR")
     return lr_app.app.test_client()
 
@@ -220,3 +221,36 @@ def test_csv_export_neutralises_spreadsheet_formulas(client, monkeypatch):
 def test_csv_export_unknown_key_is_404(client):
     do_login(client)
     assert client.get("/list/nope?format=csv").status_code == 404
+
+
+def test_list_page_shows_ga_tbl_apgar_and_weight_columns(client):
+    do_login(client)
+    html = client.get("/list/normal").get_data(as_text=True)
+    for h in ("GA (สัปดาห์)", "TBL (ml)", "Apgar 1 นาที", "Apgar 5 นาที", "น้ำหนักทารก (g)"):
+        assert h in html
+    assert "<td>39</td>" in html and "<td>250</td>" in html and "<td>3000</td>" in html
+
+
+def test_list_page_survives_case_details_failure(client, monkeypatch):
+    def boom(ans):
+        raise RuntimeError("db down")
+    monkeypatch.setattr(queries, "case_details", boom)
+    do_login(client)
+    r = client.get("/list/normal")
+    assert r.status_code == 200 and "000777" in r.get_data(as_text=True)
+
+
+def test_csv_export_includes_new_columns(client):
+    do_login(client)
+    lines = client.get("/list/normal?format=csv").get_data().decode("utf-8-sig").splitlines()
+    assert lines[0].split(",") == ["วันที่คลอด", "HN", "AN", "ชื่อ-สกุล", "GA (สัปดาห์)", "TBL (ml)", "Apgar 1 นาที",
+                                   "Apgar 5 นาที", "น้ำหนักทารก (g)", "Dx ที่เกี่ยวข้อง"]
+    row = next(ln for ln in lines[1:] if "6900001" in ln).split(",")
+    assert row[4:9] == ["39", "250", "9", "10", "3000"]
+
+
+def test_list_table_has_alignment_class_and_css_overrides_right_aligned_headers(client):
+    do_login(client)
+    assert 'class="yt lt"' in client.get("/list/normal").get_data(as_text=True)
+    css = open("static/style.css", encoding="utf-8").read()
+    assert ".yt.lt thead th, .yt.lt td { text-align: left; }" in css

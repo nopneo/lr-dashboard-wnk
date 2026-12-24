@@ -6,7 +6,7 @@
 import db
 import metrics
 import queries
-from queries import DELIVERED, NOT_ABORT_FLAG, NOT_DELIVERED, _in
+from queries import BIRTHS, DELIVERED, NOT_ABORT_FLAG, NOT_DELIVERED, _in
 
 def _num(v):
     try:
@@ -37,7 +37,7 @@ def _guard(key, title, env, fn):
 def reconcile(d1, d2, cfg):
     a = {"d1": d1, "d2": d2}
     q = {
-        "ipt_pregnancy": ("select count(*) n from ipt_pregnancy p where p.labor_date between %(d1)s and %(d2)s and "
+        "ipt_pregnancy": ("select count(*) n from " + BIRTHS + " p where p.labor_date between %(d1)s and %(d2)s and "
                           + NOT_ABORT_FLAG + " and " + DELIVERED, {**a, "deliv": _in(cfg.delivery_icd10)}),
         "ipt_labour_infant_mothers": ("select count(distinct i.ipt_labour_id) n from ipt_labour_infant i "
                                       "where i.birth_date between %(d1)s and %(d2)s", a),
@@ -235,17 +235,17 @@ def _asphyxia(d1, d2, cfg):
     x = "replace(infant_icd10, '.', '')"
     return _union_item(
         d1, d2, cfg, "asphyxia", "ทารกขาดออกซิเจน (Birth asphyxia)",
-        f"Apgar 5 นาที < {cfg.asphyxia_apgar5} · ICD {', '.join(cfg.asphyxia_icd10)} · labor_ba_id > 0",
-        "LR_ASPHYXIA_APGAR5 · LR_ASPHYXIA_ICD10",
-        "ตัวชี้วัดนับทารกที่เข้าเกณฑ์ข้อใดข้อหนึ่ง · labor_ba (master) คือประเภท Birth Asphyxia จึงนับเมื่อ labor_ba_id > 0",
+        f"Apgar 5 นาที < {cfg.asphyxia_apgar5} · ICD {', '.join(cfg.asphyxia_icd10)} · labor_ba_id = {', '.join(cfg.asphyxia_ba_ids)}",
+        "LR_ASPHYXIA_APGAR5 · LR_ASPHYXIA_ICD10 · LR_ASPHYXIA_BA_IDS",
+        "ตัวชี้วัดนับทารกที่เข้าเกณฑ์ข้อใดข้อหนึ่ง · master labor_ba: 1 = ไม่มีภาวะ · 2 = มีภาวะ Birth Asphyxia (ตรวจว่า รพ. นี้ใช้รหัสเดียวกัน)",
         "select concat('Apgar 5 นาที < ', %(ap5)s) code, '' name, coalesce(sum(apgar_score_min5 < %(ap5)s), 0) n "
         "from ipt_labour_infant where birth_date between %(d1)s and %(d2)s "
         f"union all select 'Dx ขาดออกซิเจน (infant_icd10)', '', coalesce(sum(left({x}, 3) in %(icd)s or left({x}, 4) in %(icd)s), 0) "
         "from ipt_labour_infant where birth_date between %(d1)s and %(d2)s "
-        "union all select 'labor_ba_id > 0', '', coalesce(sum(coalesce(labor_ba_id, 0) > 0), 0) "
+        "union all select 'labor_ba_id = มีภาวะ', '', coalesce(sum(coalesce(labor_ba_id, 0) in %(ba)s), 0) "
         "from ipt_labour_infant where birth_date between %(d1)s and %(d2)s "
         "union all select 'ทารกทั้งหมด', '', count(*) from ipt_labour_infant where birth_date between %(d1)s and %(d2)s",
-        {"ap5": cfg.asphyxia_apgar5, "icd": _in(cfg.asphyxia_icd10)})
+        {"ap5": cfg.asphyxia_apgar5, "icd": _in(cfg.asphyxia_icd10), "ba": _in(cfg.asphyxia_ba_ids)})
 
 
 def _lbw(d1, d2, cfg):
@@ -264,7 +264,7 @@ def _delivery_flags(d1, d2, cfg):
     return _union_item(
         d1, d2, cfg, "delivery_flags", "ธงใน ipt_pregnancy (แฝด · แท้ง)", "แฝด = twin_child_count ≥ 2 · แท้ง = abort 'Y' หรือ pregnancy_abort_type_id > 0",
         "LR_DELIVERY_ICD10", "ถ้าธงแท้งว่างทั้งตาราง (พบใน รพ.วังน้ำเขียว) แอปใช้ 'หลักฐานการคลอด' แทน — ดูรายการ 'แถวที่ไม่ถูกนับ'",
-        "select 'twin_child_count ≥ 2' code, '' name, coalesce(sum(coalesce(twin_child_count, 0) >= 2), 0) n "
+        "select 'twin_child_count >= 2' code, '' name, coalesce(sum(coalesce(twin_child_count, 0) >= 2), 0) n "
         "from ipt_pregnancy where labor_date between %(d1)s and %(d2)s "
         "union all select 'abort = Y', '', coalesce(sum(abort = 'Y'), 0) from ipt_pregnancy where labor_date between %(d1)s and %(d2)s "
         "union all select 'pregnancy_abort_type_id > 0', '', coalesce(sum(coalesce(pregnancy_abort_type_id, 0) > 0), 0) "
@@ -397,6 +397,19 @@ def completeness(data, cfg):
     missing = sum(1 for r in data["infants"] if r["apgar1"] is None)
     births = metrics.birth_summary(data, cfg)
     unclear = sum(1 for r in data["labs"] if metrics.classify_result(r["result"]) == "unclear")
+    when = {r["an"]: r["labor_date"] for r in data["deliveries"]}
+    det, detail_rows = data.get("details"), []
+    if det:
+        ga = [(det.get(an) or {}).get("ga") for an in mothers]
+        coded = lambda p: {an for an in mothers if metrics._has(data["dx_by_an"].get(an, ()), p)}
+        detail_rows = [
+            {"key": "ga_odd", "title": f"อายุครรภ์ว่าง หรือนอกช่วง {cfg.ga_min}–{cfg.ga_max} สัปดาห์",
+             "n": sum(1 for g in ga if not metrics.ga_ok(g, cfg)), "den": len(mothers)},
+            {"key": "preterm_without_dx", "title": f"GA < {cfg.preterm_weeks} สัปดาห์ แต่ไม่ลง Dx คลอดก่อนกำหนด ({', '.join(cfg.dx_preterm)})",
+             "n": len(metrics.preterm_ga_ans(data, cfg) - coded(cfg.dx_preterm)), "den": len(metrics.preterm_ga_ans(data, cfg))},
+            {"key": "pph_without_dx", "title": f"เสียเลือด ≥ {cfg.pph_ml} ml แต่ไม่ลง Dx PPH ({', '.join(cfg.dx_pph)})",
+             "n": len(metrics.pph_tbl_ans(data, cfg) - coded(cfg.dx_pph)), "den": len(metrics.pph_tbl_ans(data, cfg))},
+        ]
     return [
         {"key": "mothers_without_infant", "title": "การคลอดที่ไม่มีบันทึกทารก", "n": len(mothers - infant_ans),
          "den": len(mothers)},
@@ -409,4 +422,15 @@ def completeness(data, cfg):
         {"key": "apgar1_missing", "title": "ทารกที่ไม่มี Apgar 1 นาที", "n": missing, "den": len(data["infants"])},
         {"key": "labs_unclear", "title": "ผลแล็บตอนคลอดที่จัดบวก/ลบไม่ได้ (ไม่นับทั้งสองฝั่ง)", "n": unclear,
          "den": len(data["labs"])},
-    ]
+        {"key": "weight_odd", "title": f"น้ำหนักทารกนอกช่วง {cfg.weight_min}–{cfg.weight_max} g (น่าจะพิมพ์ผิด — ไม่นำมาคิด LBW)",
+         "n": sum(1 for r in data["infants"] if r["weight"] is not None and not metrics.weight_ok(r, cfg)), "den": len(data["infants"])},
+        {"key": "apgar_zero", "title": "ทารกที่ Apgar 5 นาที = 0 แต่ไม่ได้ลงว่าไร้ชีพ/เสียชีวิต",
+         "n": sum(1 for i, r in enumerate(data["infants"]) if r["apgar5"] == 0 and not r["dead"] and i not in births["still_idx"]),
+         "den": len(data["infants"])},
+        {"key": "death_age_unknown", "title": "ทารกเสียชีวิตที่ไม่ทราบอายุ (ไม่มี infant_an) — ยังไม่ถูกนับในแถว 0–7 วันตาย",
+         "n": sum(1 for i, r in enumerate(data["infants"]) if r["dead"] and i not in births["still_idx"] and r["days_to_dch"] is None),
+         "den": sum(1 for r in data["infants"] if r["dead"])},
+        {"key": "birth_date_off", "title": "ทารกที่วันเกิดว่าง หรือห่างจากวันคลอดของแม่เกิน 1 วัน",
+         "n": sum(1 for r in data["infants"] if when.get(r["an"]) and
+                  (r["birth_date"] is None or abs((r["birth_date"] - when[r["an"]]).days) > 1)), "den": len(data["infants"])},
+    ] + detail_rows

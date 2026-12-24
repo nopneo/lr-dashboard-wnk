@@ -31,7 +31,7 @@ import store
 from cache import TTLCache
 from config import fy_of, fy_options, fy_range, load_config
 
-VERSION = "0.1.1"
+VERSION = "0.1.3"
 DEV_CONTACT = "นายเผด็จชัย สิงหล โรงพยาบาลวังน้ำเขียว"
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _PREFIX_RE = re.compile(r"(/[A-Za-z0-9._~-]+)+/?")
@@ -234,6 +234,11 @@ def _data(d1, d2, cfg):
     return data
 
 
+def _card(key, label, value, prev):
+    return {"key": key, "label": label, "value": value, "delta": _delta(value, prev),
+            "diff": value - prev if value is not None and prev is not None else None}
+
+
 def _delta(cur, prev):
     if not prev or cur is None:
         return None
@@ -253,15 +258,9 @@ def build_context(d1, d2, fy=None, today=None):
         prev_kpi = {r["key"]: r for r in metrics.kpi_rows(pdata, cfg)}
         prev_ref = sum(r["n"] for r in pdata["refers"])
     refers = sum(r["n"] for r in data["refers"])
-    cards = [
-        {"key": "mothers", "label": "การคลอดทั้งหมด", "value": kpi["mothers"]["value"],
-         "delta": _delta(kpi["mothers"]["value"], (prev_kpi.get("mothers") or {}).get("value"))},
-        {"key": "normal", "label": "คลอดปกติ", "value": kpi["normal"]["value"],
-         "delta": _delta(kpi["normal"]["value"], (prev_kpi.get("normal") or {}).get("value"))},
-        {"key": "abnormal", "label": "มีภาวะแทรกซ้อน/หัตถการ", "value": kpi["abnormal"]["value"],
-         "delta": _delta(kpi["abnormal"]["value"], (prev_kpi.get("abnormal") or {}).get("value"))},
-        {"key": "referred", "label": "ส่งต่อ", "value": refers, "delta": _delta(refers, prev_ref)},
-    ]
+    cards = [_card(k, label, kpi[k]["value"], (prev_kpi.get(k) or {}).get("value"))
+             for k, label in (("mothers", "การคลอดทั้งหมด"), ("normal", "คลอดปกติ"), ("abnormal", "มีภาวะแทรกซ้อน/หัตถการ"))]
+    cards.append(_card("referred", "ส่งต่อ", refers, prev_ref))
     months = metrics.monthly(data, cfg, months_between(d1, d2))
     try:
         recent = queries.recent_counts(today, cfg)
@@ -299,11 +298,21 @@ def healthz():
     return "ok"
 
 
+def _export_ready():
+    """แสดงปุ่มส่งออกเฉพาะเครื่องที่มี Chrome/Chromium จริง (render.find_browser แจ้งด้วย SystemExit)"""
+    if not EXPORT_ENABLED:
+        return False
+    try:
+        return bool(render.find_browser())
+    except SystemExit:
+        return False
+
+
 @app.route("/")
 def index():
     d1, d2, fy = resolve_range(request.args)
     ctx = build_context(d1, d2, fy)
-    return render_template("dashboard.html", d=ctx, fy=fy, fy_list=fy_options(n=8),
+    return render_template("dashboard.html", d=ctx, fy=fy, fy_list=fy_options(n=8), export_ready=_export_ready(),
                            print_mode=request.args.get("print") == "1")
 
 
@@ -482,8 +491,8 @@ def _list_csv(key, head, rows, d1, d2):
     w.writerow(head)
     for r in rows:
         d = r["date"]
-        w.writerow([_csv_cell(f"{d.day:02d}/{d.month:02d}/{d.year + 543}" if d else ""), _csv_cell(r["hn"]),
-                    _csv_cell(r["an"]), _csv_cell(r["name"]), _csv_cell(r["dx"])])
+        w.writerow([_csv_cell(f"{d.day:02d}/{d.month:02d}/{d.year + 543}" if d else "")]
+                   + [_csv_cell(r[k]) for k in ("hn", "an", "name", "ga", "tbl", "apgar1", "apgar5", "weight", "dx")])
     resp = app.make_response(buf.getvalue().encode("utf-8-sig"))     # BOM: Excel อ่านภาษาไทยถูก
     resp.mimetype = "text/csv"
     resp.headers["Content-Disposition"] = f'attachment; filename="lr_{key}_{d1}_{d2}.csv"'
@@ -504,7 +513,12 @@ def list_page(key):
     except Exception:                                            # noqa: BLE001 — ไม่มีชื่อก็ยังแสดง HN/AN ได้
         app.logger.exception("case_names failed")
         names = {}
-    head, rows = listing.table(ans, data, names)
+    try:
+        details = queries.case_details(ans)
+    except Exception:                                            # noqa: BLE001 — ขาด GA/TBL ก็ยังแสดงรายชื่อได้
+        app.logger.exception("case_details failed")
+        details = {}
+    head, rows = listing.table(ans, data, names, details)
     if request.args.get("format") == "csv":
         _audit_log("export_list", f"k={key} d={d1}..{d2} n={len(rows)}")
         return _no_store(_list_csv(key, head, rows, d1, d2))
@@ -544,7 +558,7 @@ def export(fmt):
             blob = open(out, "rb").read()
         _export_cache.set(name, blob)
         return send_file(BytesIO(blob), mimetype=MIME[fmt], as_attachment=True, download_name=name)
-    except Exception as e:                                       # noqa: BLE001
+    except (Exception, SystemExit) as e:                         # noqa: BLE001 — SystemExit = ไม่พบ Chrome (ห้ามทำ worker ตาย)
         app.logger.exception("export failed")
         return {"error": f"ส่งออกไม่สำเร็จ: {type(e).__name__}"}, 500
     finally:

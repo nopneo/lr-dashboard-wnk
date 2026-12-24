@@ -48,11 +48,48 @@ def test_table_rows_have_identifiers_and_dx_only_from_that_mother():
     ans = listing.members("pph", d, CFG)
     head, rows = listing.table(ans, d, {"b": {"hn": "000123", "name": "นางทดสอบ ตัวอย่าง"}})
     assert head[:4] == ["วันที่คลอด", "HN", "AN", "ชื่อ-สกุล"]
-    assert rows == [{"date": date(2026, 1, 2), "hn": "000123", "an": "b", "name": "นางทดสอบ ตัวอย่าง",
-                     "dx": "O72, O80"}]
+    assert head[-1] == "Dx ที่เกี่ยวข้อง"
+    assert rows[0] | {"ga": "", "tbl": "", "apgar1": "9", "apgar5": "10", "weight": "3000"} == rows[0]
+    assert (rows[0]["date"], rows[0]["hn"], rows[0]["an"], rows[0]["name"], rows[0]["dx"]) == (
+        date(2026, 1, 2), "000123", "b", "นางทดสอบ ตัวอย่าง", "O72, O80")
 
 
 def test_table_missing_name_does_not_crash():
     d = fixture_data()
     _, rows = listing.table(["a"], d, {})
     assert rows[0]["hn"] == "" and rows[0]["name"] == ""
+
+
+def test_table_head_has_clinical_columns_between_name_and_dx():
+    head, _ = listing.table(["a"], fixture_data(), {})
+    assert head == ["วันที่คลอด", "HN", "AN", "ชื่อ-สกุล", "GA (สัปดาห์)", "TBL (ml)", "Apgar 1 นาที",
+                    "Apgar 5 นาที", "น้ำหนักทารก (g)", "Dx ที่เกี่ยวข้อง"]
+
+
+def test_table_shows_ga_tbl_and_infant_values():
+    d = fixture_data()
+    _, rows = listing.table(["e"], d, {}, {"e": {"ga": 36, "tbl": 350}})
+    r = rows[0]
+    assert (r["ga"], r["tbl"], r["apgar1"], r["apgar5"], r["weight"]) == ("36", "350", "6", "5", "2300")
+
+
+def test_table_twins_list_each_infant_in_order():
+    d = fixture_data()
+    d["infants"] = [infant(31, "c", weight=2500, apgar1=8, apgar5=9), infant(30, "c", weight=2700, apgar1=9, apgar5=10)]
+    _, rows = listing.table(["c"], d, {})
+    assert rows[0]["weight"] == "2700 / 2500" and rows[0]["apgar1"] == "9 / 8" and rows[0]["apgar5"] == "10 / 9"
+
+
+def test_table_missing_values_are_blank_and_dash_inside_twins():
+    d = fixture_data()
+    d["infants"] = [infant(1, "a", weight=None, apgar1=None, apgar5=None),
+                    infant(2, "b", weight=2800, apgar1=None, apgar5=9), infant(3, "b", weight=None, apgar1=7, apgar5=None)]
+    _, rows = listing.table(["a", "b"], d, {}, {"a": {"ga": None, "tbl": None}})
+    a, b = rows
+    assert (a["ga"], a["tbl"], a["weight"], a["apgar1"], a["apgar5"]) == ("", "", "", "", "")
+    assert (b["weight"], b["apgar1"], b["apgar5"]) == ("2800 / -", "- / 7", "9 / -")
+
+
+def test_table_zero_ga_or_blood_loss_means_not_recorded():
+    _, rows = listing.table(["a"], fixture_data(), {}, {"a": {"ga": 0, "tbl": 0}})
+    assert rows[0]["ga"] == "" and rows[0]["tbl"] == ""

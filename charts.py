@@ -5,7 +5,7 @@ import math
 from markupsafe import Markup, escape
 
 TH_MONTHS = ("", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.")
-C_NORMAL, C_COMPLICATED, C_REFERRED, C_UNCODED = "#1e88e5", "#ec6b9a", "#f5a623", "#9aa7b8"
+C_NORMAL, C_COMPLICATED, C_REFERRED, C_UNCODED = "#2f86eb", "#e8568c", "#f59e0b", "#94a3b8"
 
 
 def month_label(ym):
@@ -19,7 +19,7 @@ def _nice_max(v):
     return max(4, int(math.ceil(v / step) * step))
 
 
-def stacked_bar(months, width=760, height=300):
+def stacked_bar(months, width=760, height=440):
     """months: [{ym, normal, complicated, referred}] · แท่งซ้อน ปกติ+แทรกซ้อน = คลอดที่ รพ. · ส่งต่อ = แท่งเล็กข้างกัน"""
     left, right, top, bottom = 38, 8, 26, 34
     ph, pw = height - top - bottom, width - left - right
@@ -35,7 +35,7 @@ def stacked_bar(months, width=760, height=300):
         parts.append(f'<line x1="{left}" x2="{width - right}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="grid"/>'
                      f'<text x="{left - 6}" y="{y(v) + 4:.1f}" text-anchor="end" class="axis">{v:g}</text>')
     slot = pw / len(months)
-    bw = min(34.0, slot * 0.46)
+    bw = min(32.0, slot * 0.5)
     for i, m in enumerate(months):
         cx = left + slot * (i + 0.5)
         n, c, r, u = m["normal"], m["complicated"], m["referred"], m.get("uncoded", 0)
@@ -50,6 +50,11 @@ def stacked_bar(months, width=760, height=300):
         if u:
             parts.append(f'<rect x="{x0:.1f}" y="{y(n + c + u):.1f}" width="{bw:.1f}" height="{y(n + c) - y(n + c + u):.1f}" '
                          f'fill="{C_UNCODED}" rx="2"><title>ยังไม่ลงรหัส Dx คลอด {u}</title></rect>')
+        base = 0
+        for v in (n, c, u):                                  # ตัวเลขในแท่ง เฉพาะเมื่อมีหลายส่วนและสูงพอ (ยอดรวมอยู่บนแท่งแล้ว)
+            if v and v != n + c + u and y(base) - y(base + v) >= 16:
+                parts.append(f'<text x="{x0 + bw / 2:.1f}" y="{(y(base) + y(base + v)) / 2 + 4:.1f}" text-anchor="middle" class="seg">{v}</text>')
+            base += v
         total = n + c + u
         parts.append(f'<text x="{x0 + bw / 2:.1f}" y="{y(total) - 5:.1f}" text-anchor="middle" class="val">{total}</text>')
         if r:
@@ -83,6 +88,6 @@ def donut(parts, size=220):
     out.append(f'<text x="{cx}" y="{cx - 2}" text-anchor="middle" class="d-total">{total}</text>'
                f'<text x="{cx}" y="{cx + 18}" text-anchor="middle" class="axis">ราย</text>')
     out.append("</svg>")
-    legend = "".join(f'<li><i style="background:{color}"></i>{escape(label)} <b>{n}</b> ราย ({round(n * 100 / total)}%)</li>'
+    legend = "".join(f'<li><i style="background:{color}"></i>{escape(label)}<b>{n}</b><em>{round(n * 100 / total)}%</em></li>'
                      for label, n, color in parts)
     return Markup("".join(out) + f'<ul class="legend">{legend}</ul>')

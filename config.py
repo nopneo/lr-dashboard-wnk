@@ -53,7 +53,16 @@ class Config:
     apgar1_max: int = 7
     asphyxia_apgar5: int = 7
     asphyxia_icd10: tuple = ("P21",)
+    asphyxia_ba_ids: tuple = ("2",)              # master labor_ba: 1 = ไม่มีภาวะ · 2 = มีภาวะ Birth Asphyxia
     lbw_grams: int = 2500
+    # ช่วงค่าที่เป็นไปได้ — นอกช่วง = พิมพ์ผิด ไม่นำมาคิดตัวชี้วัด (รายงานจำนวนที่ /check)
+    weight_min: int = 500
+    weight_max: int = 7000
+    ga_min: int = 20
+    ga_max: int = 45
+    # เกณฑ์จากค่าที่บันทึก แสดงคู่กับจำนวนตาม Dx
+    preterm_weeks: int = 37
+    pph_ml: int = 500
     # Dx ภาวะแทรกซ้อน
     dx_pph: tuple = ("O72",)
     dx_preterm: tuple = ("O60",)
@@ -98,7 +107,14 @@ def load_config(env=os.environ):
         apgar1_max=int(_num(g("LR_APGAR1_MAX"), d.apgar1_max)),
         asphyxia_apgar5=int(_num(g("LR_ASPHYXIA_APGAR5"), d.asphyxia_apgar5)),
         asphyxia_icd10=_dx(g("LR_ASPHYXIA_ICD10")) or d.asphyxia_icd10,
+        asphyxia_ba_ids=_list(g("LR_ASPHYXIA_BA_IDS")) or d.asphyxia_ba_ids,
         lbw_grams=int(_num(g("LR_LBW_GRAMS"), d.lbw_grams)),
+        weight_min=int(_num(g("LR_WEIGHT_MIN"), d.weight_min)),
+        weight_max=int(_num(g("LR_WEIGHT_MAX"), d.weight_max)),
+        ga_min=int(_num(g("LR_GA_MIN"), d.ga_min)),
+        ga_max=int(_num(g("LR_GA_MAX"), d.ga_max)),
+        preterm_weeks=int(_num(g("LR_PRETERM_WEEKS"), d.preterm_weeks)),
+        pph_ml=int(_num(g("LR_PPH_ML"), d.pph_ml)),
         dx_pph=_dx(g("LR_DX_PPH")) or d.dx_pph,
         dx_preterm=_dx(g("LR_DX_PRETERM")) or d.dx_preterm,
         dx_htn=_dx(g("LR_DX_HTN")) or d.dx_htn,

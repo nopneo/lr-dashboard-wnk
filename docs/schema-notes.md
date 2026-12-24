@@ -39,3 +39,16 @@
 - `dchstts` master: 01 Complete Recovery · 02 Improved · 03 Not Improved · 04 Normal Delivery · 05 Un-Delivery · 06/07 Normal Child Discharged · 08 Dead Still Birth · 09 Dead
 - Amphetamine: `lab_items_code` 139 Methamphetamine · 590 (Confirm) · 2104 (ฟรี) · 1992 Urine Amphetamine · `lab_head.vn = AN` ใช้ได้
 - ไม่พบแหล่งสุรา/บุหรี่ของมารดาในฐาน
+
+## คอลัมน์ GA / TBL ในหน้ารายชื่อ (2026-12-11 · นับเท่านั้น)
+
+- `ipt_pregnancy.ga` = อายุครรภ์ตอนคลอด (สัปดาห์) — ปีงบ 2569 ใส่ 76/78 ราย และตรงกับ (วันคลอด − LMP) ± 1 สัปดาห์ · **ไม่ใช้** `ipt_labour.ga` (ค่าเป็นอายุครรภ์ตอนฝากครรภ์ ไม่ตรงกับตอนคลอด) · `ga_day` ว่างทั้งหมด
+- TBL (เลือดที่เสียรวม, ml): `labor.placenta_bloodloss` ใส่ 78/78 ราย (100–899) · แบบบันทึกห้องคลอด KIPS (`kips_lr_labour_record.blood_loss_cc`) เพิ่งเริ่มใช้ มีไม่กี่แถว จึงใช้เป็นค่าหลักเมื่อมี
+- Apgar 1/5 นาที + น้ำหนักทารก: `ipt_labour_infant` (ใช้อยู่แล้ว) — ปีงบ 2569 ใส่ครบ 79/79 ทารก
+
+## ผลตรวจความถูกต้อง (2026-12-24 · นับเท่านั้น)
+
+- มีการคลอดที่มีทารก + Dx O80/Z37 + แถว `labor` แต่ไม่มีแถวใน `ipt_pregnancy` → `queries.BIRTHS` รวมให้ · ที่มีเฉพาะ Dx O80 ไม่มีทารก/labor ไม่นับ
+- `labor_ba`: 1 = ไม่มีภาวะ Birth Asphyxia · 2 = มีภาวะ (ปัจจุบันว่างทุกแถว) · `infant_an` ว่างทั้งหมด → `ipt_newborn.dead` และวันจำหน่ายทารกจับคู่ไม่ได้ ตัวเลขเด็กตาย 0–7 วันจึงอาศัย `infant_dchstts` และจะเป็น 0 เสมอถ้าไม่มี `infant_an`
+- จำนวนตาม GA < 37 ไม่ตรงกับ Dx O60 และจำนวนตาม TBL ≥ 500 ไม่ตรงกับ Dx O72 ในหลายปีงบ → แสดงคู่กัน (ไม่ลงตัวเลขรายปีในเอกสารสาธารณะ ดูได้ที่ /check ใน รพ.)
+- `referout` มีแถวซ้ำต่อ AN ได้ → นับ 1 AN ครั้งเดียว

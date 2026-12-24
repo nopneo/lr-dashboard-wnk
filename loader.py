@@ -23,6 +23,11 @@ def load_data(d1, d2, cfg):
             log.exception("query %s failed", name)
             got[name] = []
             errors.append(name)
+    try:                                                     # ใช้เทียบกับ Dx เท่านั้น — อ่านไม่ได้ไม่ทำให้ตัวเลขหลักผิด
+        details = queries.delivery_details(d1, d2, cfg)
+    except Exception:                                        # noqa: BLE001
+        log.exception("query delivery_details failed")
+        details = None
     dx, ops = defaultdict(set), defaultdict(set)
     for r in got["delivery_dx"]:
         dx[r["an"]].add(r["icd10"])
@@ -30,4 +35,4 @@ def load_data(d1, d2, cfg):
         ops[r["an"]].add(r["icd9"])
     return {"deliveries": got["deliveries"], "dx_by_an": dict(dx), "ops_by_an": dict(ops),
             "infants": got["infants"], "labs": got["lab_results"] + got["pregnancy_lab_results"],
-            "substance": got["substance_flags"], "refers": got["lr_refers"], "errors": errors}
+            "substance": got["substance_flags"], "refers": got["lr_refers"], "details": details, "errors": errors}

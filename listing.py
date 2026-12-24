@@ -10,7 +10,8 @@ KEYS = {
     "mothers": "การคลอดทั้งหมด", "normal": "คลอดปกติ", "abnormal": "คลอดผิดปกติ/มีภาวะแทรกซ้อน",
     "uncoded": "ยังไม่ลงรหัส Dx คลอด", "twins": "ครรภ์แฝด",
     "bba": "คลอดก่อนถึงโรงพยาบาล (BBA)", "still": "เด็กเกิดไร้ชีพ", "apgar1_low": "Apgar 1 นาที ≤ เกณฑ์",
-    "asphyxia": "Birth asphyxia", "lbw": "ทารกน้ำหนักน้อย (LBW)", "pph": "PPH", "preterm": "คลอดก่อนกำหนด",
+    "asphyxia": "Birth asphyxia", "lbw": "ทารกน้ำหนักน้อย (LBW)", "pph": "PPH (Dx)", "preterm": "คลอดก่อนกำหนด (Dx)",
+    "preterm_ga": "คลอดก่อนกำหนด (ตาม GA ที่บันทึก)", "pph_tbl": "เสียเลือดถึงเกณฑ์ PPH (ตาม TBL ที่บันทึก)",
     "htn": "PIH / Pre-eclampsia", "prolonged": "เจ็บครรภ์ยืดเยื้อ/คลอดยาก", "fetal_distress": "Fetal distress",
     "prom": "ถุงน้ำคร่ำแตกก่อนเจ็บครรภ์",
     "syphilis": "มารดา Syphilis (ผลบวก)", "hiv": "มารดา HIV (ผลบวก)", "hbv": "มารดา Hep B (ผลบวก)",
@@ -50,7 +51,11 @@ def members(key, data, cfg):
     elif key == "substance":
         got = {r["an"] for r in data.get("substance") or [] if r["flag"]}
     elif key == "lbw":
-        got = {r["an"] for r in metrics.lbw_pool(data) if r["weight"] < cfg.lbw_grams}
+        got = {r["an"] for r in metrics.lbw_pool(data, cfg) if r["weight"] < cfg.lbw_grams}
+    elif key == "preterm_ga":
+        got = metrics.preterm_ga_ans(data, cfg)
+    elif key == "pph_tbl":
+        got = metrics.pph_tbl_ans(data, cfg)
     else:
         prefixes = getattr(cfg, _DX_KEYS[key])
         got = {an for an in mothers if metrics._has(data["dx_by_an"].get(an, ()), prefixes)}
@@ -59,14 +64,30 @@ def members(key, data, cfg):
     return sorted(got, key=lambda a: (when.get(a) is None, when.get(a), a))
 
 
-def table(ans, data, names):
-    """(หัวตาราง, แถว) · names = {an: {hn, name}} (ไม่มี = ช่องว่าง) · dx = รหัส 3 ตัวแรกของ Dx กลุ่ม O/P/Z ของแม่คนนั้น"""
+def _per_infant(infants, field):
+    """ค่าของทารกแต่ละคน (เรียงตามลำดับในระบบ) — แฝดคั่นด้วย " / " · ไม่มีค่าเลย = ช่องว่าง · แฝดที่ขาดบางคนใช้ "-" """
+    vals = [r[field] for r in infants]
+    if all(v is None for v in vals):
+        return ""
+    return " / ".join("-" if v is None else str(v) for v in vals)
+
+
+def table(ans, data, names, details=None):
+    """(หัวตาราง, แถว) · names = {an: {hn, name}} · details = {an: {ga, tbl}} (ไม่มี = ช่องว่าง)
+    · dx = รหัส 3 ตัวแรกของ Dx กลุ่ม O/P/Z ของแม่คนนั้น · Apgar/น้ำหนักเป็นของทารกที่เกิดจากแม่คนนั้น"""
     when = {r["an"]: r["labor_date"] for r in data["deliveries"]}
-    head = ["วันที่คลอด", "HN", "AN", "ชื่อ-สกุล", "Dx ที่เกี่ยวข้อง"]
+    babies = {}
+    for r in sorted(data["infants"], key=lambda r: (r.get("birth_date") is None, r.get("birth_date"),
+                                                    r.get("ipt_labour_id") or 0)):
+        babies.setdefault(r["an"], []).append(r)
+    head = ["วันที่คลอด", "HN", "AN", "ชื่อ-สกุล", "GA (สัปดาห์)", "TBL (ml)", "Apgar 1 นาที", "Apgar 5 นาที",
+            "น้ำหนักทารก (g)", "Dx ที่เกี่ยวข้อง"]
     rows = []
     for an in ans:
-        who = names.get(an) or {}
+        who, more, kids = names.get(an) or {}, (details or {}).get(an) or {}, babies.get(an, [])
         dx = sorted({c[:3] for c in data["dx_by_an"].get(an, ()) if c and c[0] in "OPZ"})
         rows.append({"date": when.get(an), "hn": who.get("hn") or "", "an": an, "name": who.get("name") or "",
-                     "dx": ", ".join(dx)})
+                     "ga": str(more["ga"]) if more.get("ga") else "", "tbl": str(more["tbl"]) if more.get("tbl") else "",
+                     "apgar1": _per_infant(kids, "apgar1"), "apgar5": _per_infant(kids, "apgar5"),
+                     "weight": _per_infant(kids, "weight"), "dx": ", ".join(dx)})
     return head, rows

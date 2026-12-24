@@ -119,3 +119,18 @@ def test_null_or_blank_codes_dropped(calls):
     assert queries.delivery_dx(D1, D2, CFG) == [{"an": "A1", "icd10": "O800"}]
     calls.fake.rows = [{"an": "A1", "icd9": None}, {"an": "A1", "icd9": "7270"}]
     assert queries.delivery_ops(D1, D2, CFG) == [{"an": "A1", "icd9": "7270"}]
+
+
+def test_case_details_typed_and_parameterised(calls):
+    calls.fake.rows = [{"an": "A1", "ga": "39", "tbl": "250"}, {"an": "A2", "ga": None, "tbl": ""},
+                       {"an": "A3", "ga": 0, "tbl": 0}]
+    out = queries.case_details(["A1", "A2", "A3"])
+    assert out == {"A1": {"ga": 39, "tbl": 250}, "A2": {"ga": None, "tbl": None}, "A3": {"ga": None, "tbl": None}}
+    sql, args = calls[0]
+    assert args["ans"] == ("A1", "A2", "A3")
+    assert not re.search(r"'\d{2,3}'", sql)
+
+
+def test_case_details_chunks_large_lists(calls):
+    queries.case_details([str(i) for i in range(1200)])
+    assert [len(a["ans"]) for _, a in calls] == [500, 500, 200]

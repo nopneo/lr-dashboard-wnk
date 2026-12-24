@@ -140,8 +140,9 @@ def twin_ans(data, cfg):
     return out & mothers
 
 
-_NEG = re.compile(r"(non[\s\-_]*react|\bneg|\bnr\b|-\s*ve\b|ไม่พบ|ไม่ตรวจพบ|ลบ)")
-_POS = re.compile(r"(react|\bpos|^r$|\+\s*ve\b|^\+$|\d\+|พบ|บวก|^wr$|weak|\d+\s*:\s*\d+)")   # titer เช่น 1:8 = reactive
+#: "nom reactive / non raective / non recative" = พิมพ์ผิดของ non-reactive (พบจริง) — no[nm] ตามด้วย r ถือเป็นลบ
+_NEG = re.compile(r"(\bno[nm][\s\-_]*r|\bneg|\bnr\b|-\s*ve\b|ไม่พบ|ไม่ตรวจพบ|ลบ)")
+_POS = re.compile(r"(react|\bpos|^r$|\+\s*ve\b|^\+$|\d\+|พบ|บวก|^wr$|weak|\d+\s*[:;]\s*\d+)")   # titer เช่น 1:8 = reactive
 #: ตัวแรกของคำที่ถูกต้อง: a-z · 0-9 · พยัญชนะไทย · สระนำ เ แ โ ใ ไ · เลขไทย · + · -
 #: (ตัวผันภาษาไทยที่หลุดมาจากแป้นพิมพ์ เช่น "์NR" และอักขระขยะ tis-620 ถูกตัดทิ้ง)
 _LEAD_JUNK = re.compile(r"^[^a-z0-9ก-ฮเ-ไ๐-๙+\-]+")
@@ -227,22 +228,49 @@ def _mothers_with(data, prefixes):
 
 
 def is_asphyxia(r, cfg):
-    """ทารกขาดออกซิเจน: Apgar 5 นาที < เกณฑ์ หรือ ICD ขาดออกซิเจน หรือมี labor_ba_id"""
+    """ทารกขาดออกซิเจน: Apgar 5 นาที < เกณฑ์ หรือ ICD ขาดออกซิเจน หรือ labor_ba_id ที่หมายถึง "มีภาวะ" (cfg.asphyxia_ba_ids)"""
     icd = (r.get("infant_icd10") or "").replace(".", "").upper()
     return ((r["apgar5"] is not None and r["apgar5"] < cfg.asphyxia_apgar5)
-            or _has([icd], cfg.asphyxia_icd10) or (r["labor_ba_id"] or 0) > 0)
+            or _has([icd], cfg.asphyxia_icd10) or str(r["labor_ba_id"]) in cfg.asphyxia_ba_ids)
 
 
-def lbw_pool(data):
-    """ตัวหาร LBW: ทารกที่ไม่ตายและมีน้ำหนัก"""
-    return [r for r in data["infants"] if not r["dead"] and r["weight"] is not None]
+def weight_ok(r, cfg):
+    return r["weight"] is not None and cfg.weight_min <= r["weight"] <= cfg.weight_max
+
+
+def lbw_pool(data, cfg):
+    """ตัวหาร LBW: ทารกที่ไม่ตายและมีน้ำหนักอยู่ในช่วงที่เป็นไปได้ (เช่น 370 g ในครรภ์ครบกำหนด = พิมพ์ตกเลข ไม่ใช่ LBW)"""
+    return [r for r in data["infants"] if not r["dead"] and weight_ok(r, cfg)]
+
+
+def ga_ok(ga, cfg):
+    return ga is not None and cfg.ga_min <= ga <= cfg.ga_max
+
+
+def preterm_ga_ans(data, cfg):
+    """AN ที่อายุครรภ์ที่บันทึก < cfg.preterm_weeks (ค่านอกช่วงที่เป็นไปได้ไม่นับ)"""
+    det = data.get("details") or {}
+    return {an for an in mother_ans(data)
+            if ga_ok((det.get(an) or {}).get("ga"), cfg) and det[an]["ga"] < cfg.preterm_weeks}
+
+
+def pph_tbl_ans(data, cfg):
+    """AN ที่เลือดที่เสียรวมที่บันทึก ≥ cfg.pph_ml"""
+    det = data.get("details") or {}
+    return {an for an in mother_ans(data) if ((det.get(an) or {}).get("tbl") or 0) >= cfg.pph_ml}
 
 
 def quality_grid(data, cfg):
-    """ตัวชี้วัดคุณภาพ: n = จำนวน, den = ตัวหาร (แม่ หรือ เด็ก)"""
+    """ตัวชี้วัดคุณภาพ: n = จำนวน, den = ตัวหาร (แม่ หรือ เด็ก)
+    · alt = จำนวนตามค่าที่บันทึก (GA/เลือดที่เสีย) แสดงคู่กับจำนวนตาม Dx — ไม่มีข้อมูล = None"""
     infants, mothers = data["infants"], len(mother_ans(data))
 
-    alive = lbw_pool(data)
+    alive = lbw_pool(data, cfg)
+    refers = sum(r["n"] for r in data["refers"])
+    alt = {}
+    if data.get("details"):
+        alt = {"preterm": {"key": "preterm_ga", "label": f"GA < {cfg.preterm_weeks} สัปดาห์", "n": len(preterm_ga_ans(data, cfg))},
+               "pph": {"key": "pph_tbl", "label": f"เสียเลือด ≥ {cfg.pph_ml} ml", "n": len(pph_tbl_ans(data, cfg))}}
     items = [
         ("asphyxia", "Birth asphyxia", sum(1 for r in infants if is_asphyxia(r, cfg)), len(infants)),
         ("pph", "PPH", _mothers_with(data, cfg.dx_pph), mothers),
@@ -252,9 +280,9 @@ def quality_grid(data, cfg):
         ("fetal_distress", "Fetal distress", _mothers_with(data, cfg.dx_fetal_distress), mothers),
         ("prom", "ถุงน้ำคร่ำแตกก่อนเจ็บครรภ์", _mothers_with(data, cfg.dx_prom), mothers),
         ("lbw", "ทารกน้ำหนักน้อย (LBW)", sum(1 for r in alive if r["weight"] < cfg.lbw_grams), len(alive)),
-        ("refer", "ส่งต่อ", sum(r["n"] for r in data["refers"]), mothers),
+        ("refer", "ส่งต่อ", refers, mothers + refers),
     ]
-    return [{"key": k, "label": lb, "n": n, "den": d} for k, lb, n, d in items]
+    return [{"key": k, "label": lb, "n": n, "den": d, "pct": pct(n, d), "alt": alt.get(k)} for k, lb, n, d in items]
 
 
 def yearly_table(loader, years, cfg):
