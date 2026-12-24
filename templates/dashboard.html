@@ -17,7 +17,7 @@
 </div>
 {% include "_audit_bar.html" %}
 {% endif %}
-{% if public_view %}<div class="note-bar">{{ icon('shield', 18) }}<span>ข้อมูลสาธารณะ: ช่วงที่กำหนดเองปัดเป็นเดือนเต็ม · ตัวเลขภาวะแทรกซ้อน/โรคติดเชื้อ/การเสียชีวิตที่มีน้อยกว่า 5 ราย แสดงเป็น “&lt;5” (เครื่องในโรงพยาบาลหรือผู้ที่ login แล้วเห็นตัวเลขเต็ม)</span></div>{% endif %}
+{% if public_view %}<div class="note-bar">{{ icon('shield', 18) }}<span>ข้อมูลสาธารณะ: ช่วงที่กำหนดเองปัดเป็นเดือนเต็ม · ตัวเลขภาวะแทรกซ้อน/โรคติดเชื้อ/การเสียชีวิตที่มีน้อยกว่า 5 ราย แสดงเป็น “&lt;5” และแสดงเฉพาะยอดคลอดรวมเมื่อส่วนย่อยมีน้อยกว่า 5 ราย (เครื่องในโรงพยาบาลหรือผู้ที่ login แล้วเห็นตัวเลขเต็ม)</span></div>{% endif %}
 {% if d.errors %}<div class="err-bar">อ่านข้อมูลบางส่วนไม่ได้: {{ d.errors|join(', ') }} — ตัวเลขที่เกี่ยวข้องอาจต่ำกว่าความจริง</div>{% endif %}
 {% if d.partial or d.uncoded %}<div class="note-bar">{{ icon('info', 18) }}<span>
   {% if d.partial %}ช่วงนี้ยังไม่สิ้นสุด ตัวเลขเป็นยอดสะสมถึงปัจจุบัน จึงไม่เทียบกับปีงบก่อน{% endif %}{% if d.partial and d.uncoded %} · {% endif %}
@@ -27,25 +27,25 @@
   {% for c in d.cards %}
   <article class="card c-{{ c.key }}">
     <h2><span class="ci">{{ icon({'mothers':'baby','normal':'heart','abnormal':'alert','referred':'send'}[c.key], 28) }}</span>{{ c.label }}</h2>
-    <p class="big">{{ c.value|num }}<small>ราย</small></p>
+    <p class="big{{ ' off' if c.value == 'ไม่แสดง' }}">{{ c.value|num }}{% if c.value != 'ไม่แสดง' %}<small>ราย</small>{% endif %}</p>
     <p class="delta">{% if c.delta is not none %}{{ '▲ เพิ่มขึ้น' if c.diff > 0 else '▼ ลดลง' if c.diff < 0 else 'เท่าเดิม' }}{% if c.diff %} {{ c.diff|abs|num }} ราย ({{ '%+.1f'|format(c.delta) }}%){% endif %} จากปี {{ fy - 1 }}
-      {%- elif c.key == 'referred' %}ส่งต่อก่อนคลอด ไม่นับเป็นคลอดที่ รพ.{% elif c.key != 'mothers' and d.cards[0].value %}{{ (c.value * 100 / d.cards[0].value)|round(1) }}% ของการคลอดทั้งหมด{% else %}&nbsp;{% endif %}</p>
+      {%- elif c.value == 'ไม่แสดง' %}หน้าสาธารณะแสดงเฉพาะยอดคลอดรวม{% elif c.key == 'referred' %}ส่งต่อก่อนคลอด ไม่นับเป็นคลอดที่ รพ.{% elif c.key != 'mothers' and d.cards[0].value %}{{ (c.value * 100 / d.cards[0].value)|round(1) }}% ของการคลอดทั้งหมด{% else %}&nbsp;{% endif %}</p>
   </article>
   {% endfor %}
 </section>
 
 <section class="two">
   <article class="panel"><h3>{{ icon('bars', 20) }}จำนวนการคลอดรายเดือน</h3>
-    <div class="key"><span><i class="k-normal"></i>คลอดปกติ</span><span><i class="k-comp"></i>มีภาวะแทรกซ้อน/หัตถการ</span><span><i class="k-unc"></i>ยังไม่ลงรหัส Dx</span><span><i class="k-ref"></i>ส่งต่อ (ไม่นับเป็นคลอดที่ รพ.)</span></div>
+    <div class="key">{% if d.bar_split is sameas false %}<span><i class="k-all"></i>คลอดทั้งหมด</span>{% else %}<span><i class="k-normal"></i>คลอดปกติ</span><span><i class="k-comp"></i>มีภาวะแทรกซ้อน/หัตถการ</span><span><i class="k-unc"></i>ยังไม่ลงรหัส Dx</span>{% endif %}{% if d.bar_ref is not sameas false %}<span><i class="k-ref"></i>ส่งต่อ (ไม่นับเป็นคลอดที่ รพ.)</span>{% endif %}</div>
     <div class="chart-scroll">{{ d.bar_svg }}</div></article>
   <article class="panel"><h3>{{ icon('pie', 20) }}สัดส่วนผู้มาคลอดที่ห้องคลอด</h3>{{ d.donut_svg }}
-    <p class="muted">ตัวเลขกลางวง = คลอดที่ รพ. + ส่งต่อ (รวมส่งต่อ)</p></article>
+    <p class="muted">{% if d.ref_hidden %}ตัวเลขกลางวง = คลอดที่ รพ. (ไม่รวมส่งต่อ){% else %}ตัวเลขกลางวง = คลอดที่ รพ. + ส่งต่อ (รวมส่งต่อ){% endif %}</p></article>
 </section>
 
 <section class="two q">
   <article class="panel"><h3>{{ icon('activity', 20) }}ตัวชี้วัดคุณภาพงานห้องคลอด</h3>
     <div class="qgrid">
-      {% for g in d.quality %}<div class="qt{{ '' if g.n else ' zero' }}"><span>{{ g.label }}</span><b>{{ g.n|num }}<small>ราย</small></b><em>{% if g.pct is not none %}{{ g.pct }}% {% endif %}จาก {{ g.den|num }}</em>
+      {% for g in d.quality %}<div class="qt{{ '' if g.n else ' zero' }}"><span>{{ g.label }}</span><b>{{ g.n|num }}{% if g.n != 'ไม่แสดง' %}<small>ราย</small>{% endif %}</b><em>{% if g.pct is not none %}{{ g.pct }}% {% endif %}{% if g.den is not none %}จาก {{ g.den|num }}{% endif %}</em>
         {%- if g.alt %}<em class="alt{{ ' diff' if g.alt.n != g.n }}">{{ g.alt.label }}: {{ g.alt.n|num }} ราย</em>{% endif %}</div>{% endfor %}
     </div>
     <p class="muted">จำนวนหลักนับตาม Dx ที่ลงรหัส · คลอดก่อนกำหนดและ PPH แสดงจำนวนตามอายุครรภ์/เลือดที่บันทึกไว้ข้างใต้ ถ้าต่างกันควรตรวจการลงรหัส</p></article>
