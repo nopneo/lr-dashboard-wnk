@@ -25,9 +25,9 @@
 {% for it in items if it.status == 'bad' %}{{ item(it) }}{% endfor %}
 {% for it in items if it.status == 'warn' %}{{ item(it) }}{% endfor %}
 {% for it in items if it.status == 'ok' %}{{ item(it) }}{% endfor %}
-<article class="panel chk"><h3>{{ icon('check', 20) }}ความครบถ้วนและความสอดคล้องของข้อมูล</h3>
+<article class="panel chk"><h2>{{ icon('check', 20) }}ความครบถ้วนและความสอดคล้องของข้อมูล</h2>
   <table class="ft">{% for c in comp %}<tr class="{{ 'flag' if c.n }}"><td>{{ c.title }}</td><td class="n">{{ c.n|num }} / {{ c.den|num }}</td></tr>{% endfor %}</table></article>
-<article class="panel chk"><h3>{{ icon('shield', 20) }}ยืนยันว่าตรวจแล้ว</h3>
+<article class="panel chk"><h2>{{ icon('shield', 20) }}ยืนยันว่าตรวจแล้ว</h2>
   <p>เมื่อตรวจทุกรายการและทดลองเทียบกับรายงานเดิม 1–2 สัปดาห์แล้ว ให้ตั้ง <code>LR_DATA_AUDITED=1</code> ใน .env (ถาวร ทุกเครื่อง)
   หรือกดปุ่มนี้เพื่อซ่อนแถบเตือนเฉพาะเบราว์เซอร์เครื่องนี้</p>
   <div><button id="ok" type="button">ยืนยันว่าตรวจแล้ว (เครื่องนี้)</button> <span id="done" class="muted"></span></div></article>

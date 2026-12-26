@@ -9,7 +9,7 @@
     </select></label>
   <span class="range">{{ d1|thai_date }} – {{ d2|thai_date }}</span>
 </form>
-<article class="panel"><h3>{{ icon('users', 20) }}รายชื่อเบื้องหลังตัวเลข</h3>
+<article class="panel"><h2>{{ icon('users', 20) }}รายชื่อเบื้องหลังตัวเลข</h2>
   <p class="muted">มีข้อมูลระบุตัวผู้ป่วย — ทุกการเปิดดูถูกบันทึกไว้ (PDPA) · ห้ามส่งออกนอกเครือข่ายโรงพยาบาล</p>
   <ul class="klist">
     {% for k, label in keys.items() %}<li><a href="{{ url_for('list_page', key=k, fy=fy) if fy else url_for('list_page', key=k, d1=d1, d2=d2) }}"><span>{{ label }}</span>{{ icon('next', 18) }}</a></li>{% endfor %}

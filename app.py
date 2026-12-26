@@ -34,7 +34,7 @@ import store
 from cache import TTLCache
 from config import fy_of, fy_options, fy_range, load_config
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 DEV_CONTACT = "นายเผด็จชัย สิงหล โรงพยาบาลวังน้ำเขียว"
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _PREFIX_RE = re.compile(r"(/[A-Za-z0-9._~-]+)+/?")

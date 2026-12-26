@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ css_v }}">
 </head>
 <body class="{{ 'print' if print_mode else '' }}">
+{% if not print_mode %}<a class="skip" href="#main">ข้ามไปเนื้อหา</a>{% endif %}
 <header class="top">
   <img class="logo" src="{{ logo_url }}" alt="">
   <div class="brand"><b>{{ hospital }}</b><span>กลุ่มงานการพยาบาล</span></div>
@@ -15,17 +16,17 @@
 <div class="shell">
 {% if not print_mode %}
 {% macro nav(ep, name, text, on) %}<a href="{{ url_for(ep) }}"{% if on %} class="on" aria-current="page"{% endif %}>{{ icon(name, 20) }}<span>{{ text }}</span></a>{% endmacro %}
-<nav class="side" aria-label="เมนูหลัก">
+<nav class="side" aria-label="เมนูหลัก"><div class="side-in">
   {{ nav('index', 'home', 'ภาพรวม LR', request.endpoint == 'index') }}
   {{ nav('yearly', 'table', 'ผลงานรายปี', request.endpoint == 'yearly') }}
   {% if list_on %}{{ nav('list_index', 'users', 'รายชื่อ', request.endpoint in ('list_index', 'list_page', 'login')) }}{% endif %}
   {% if check_allowed %}{{ nav('check_page', 'shield', 'ตรวจข้อมูลก่อนใช้', request.endpoint == 'check_page') }}{% endif %}
   {% if login_notify_allowed() %}{{ nav('login_notify_page', 'bell', 'ตั้งค่าแจ้งเตือน', False) }}{% endif %}
   {% if user %}<form method="post" action="{{ url_for('logout') }}" class="nav-out"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button type="submit">{{ icon('logout', 20) }}<span>ออกจากระบบ ({{ user.display }})</span></button></form>{% endif %}
-</nav>
+</div></nav>
 {% endif %}
 <div class="content">
-<main>{% block body %}{% endblock %}</main>
+<main id="main" tabindex="-1">{% block body %}{% endblock %}</main>
 <footer>LR Dashboard v{{ version }} · ผู้พัฒนา {{ dev_contact }} · ข้อมูลอ่านอย่างเดียวจาก HOSxP{% if request.endpoint != 'list_page' %} · แสดงเฉพาะจำนวนนับ{% endif %}</footer>
 </div>
 </div>

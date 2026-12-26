@@ -11,9 +11,9 @@
       {% for y in fy_list %}<option value="{{ y }}" {{ 'selected' if y == fy }}>{{ y }}</option>{% endfor %}
     </select></label></form>
   <span class="range">{{ d.d1|thai_date }} – {{ d.d2|thai_date }}</span>
-  {% if export_ready and fy %}<span class="acts">
-    <a class="btn ghost" href="{{ url_for('export', fmt='jpg', fy=fy) }}">{{ icon('download', 18) }}รูปภาพ</a>
-    <a class="btn" href="{{ url_for('export', fmt='pdf', fy=fy) }}">{{ icon('download', 18) }}PDF</a></span>{% endif %}
+  {% if export_ready and fy %}<span class="acts"><span class="muted" id="exp-msg" role="status"></span>
+    <a class="btn ghost" data-export href="{{ url_for('export', fmt='jpg', fy=fy) }}">{{ icon('download', 18) }}รูปภาพ</a>
+    <a class="btn" data-export href="{{ url_for('export', fmt='pdf', fy=fy) }}">{{ icon('download', 18) }}PDF</a></span>{% endif %}
 </div>
 {% include "_audit_bar.html" %}
 {% endif %}
@@ -35,25 +35,41 @@
 </section>
 
 <section class="two">
-  <article class="panel"><h3>{{ icon('bars', 20) }}จำนวนการคลอดรายเดือน</h3>
+  <article class="panel"><h2>{{ icon('bars', 20) }}จำนวนการคลอดรายเดือน</h2>
     <div class="key">{% if d.bar_split is sameas false %}<span><i class="k-all"></i>คลอดทั้งหมด</span>{% else %}<span><i class="k-normal"></i>คลอดปกติ</span><span><i class="k-comp"></i>มีภาวะแทรกซ้อน/หัตถการ</span><span><i class="k-unc"></i>ยังไม่ลงรหัส Dx</span>{% endif %}{% if d.bar_ref is not sameas false %}<span><i class="k-ref"></i>ส่งต่อ (ไม่นับเป็นคลอดที่ รพ.)</span>{% endif %}</div>
     <div class="chart-scroll">{{ d.bar_svg }}</div></article>
-  <article class="panel"><h3>{{ icon('pie', 20) }}สัดส่วนผู้มาคลอดที่ห้องคลอด</h3>{{ d.donut_svg }}
+  <article class="panel"><h2>{{ icon('pie', 20) }}สัดส่วนผู้มาคลอดที่ห้องคลอด</h2>{{ d.donut_svg }}
     <p class="muted">{% if d.ref_hidden %}ตัวเลขกลางวง = คลอดที่ รพ. (ไม่รวมส่งต่อ){% else %}ตัวเลขกลางวง = คลอดที่ รพ. + ส่งต่อ (รวมส่งต่อ){% endif %}</p></article>
 </section>
 
 <section class="two q">
-  <article class="panel"><h3>{{ icon('activity', 20) }}ตัวชี้วัดคุณภาพงานห้องคลอด</h3>
+  <article class="panel"><h2>{{ icon('activity', 20) }}ตัวชี้วัดคุณภาพงานห้องคลอด</h2>
     <div class="qgrid">
       {% for g in d.quality %}<div class="qt{{ '' if g.n else ' zero' }}"><span>{{ g.label }}</span><b>{{ g.n|num }}{% if g.n != 'ไม่แสดง' %}<small>ราย</small>{% endif %}</b><em>{% if g.pct is not none %}{{ g.pct }}% {% endif %}{% if g.den is not none %}จาก {{ g.den|num }}{% endif %}</em>
         {%- if g.alt %}<em class="alt{{ ' diff' if g.alt.n != g.n }}">{{ g.alt.label }}: {{ g.alt.n|num }} ราย</em>{% endif %}</div>{% endfor %}
     </div>
     <p class="muted">จำนวนหลักนับตาม Dx ที่ลงรหัส · คลอดก่อนกำหนดและ PPH แสดงจำนวนตามอายุครรภ์/เลือดที่บันทึกไว้ข้างใต้ ถ้าต่างกันควรตรวจการลงรหัส</p></article>
-  <article class="panel"><h3>{{ icon('baby', 20) }}ทารกและการคลอด</h3>
+  <article class="panel"><h2>{{ icon('baby', 20) }}ทารกและการคลอด</h2>
     <dl class="facts">
       {% for k, t in (('babies','เด็กเกิดทั้งหมด'),('live','เกิดมีชีพ'),('still','เกิดไร้ชีพ'),('neo_death7','เสียชีวิต 0–7 วัน'),('apgar1_low','Apgar 1 นาที ≤ เกณฑ์'),('twins','ครรภ์แฝด'),('bba','คลอดก่อนถึง รพ. (BBA)')) %}
       <div><dt>{{ t }}</dt><dd>{{ d.kpi[k].value|num }}</dd></div>{% endfor %}
       <div class="hot"><dt>คลอดในช่วง 7 วันล่าสุด (ถึงวันนี้)</dt><dd>{{ d.recent.days7|num }}</dd></div>
     </dl></article>
 </section>
+{% if export_ready and fy and not print_mode %}<script>
+/* สร้างไฟล์ใช้เวลาหลายวินาที — บอกสถานะและกันกดซ้ำ (ไม่มี JS ก็ยังดาวน์โหลดได้จากลิงก์เดิม) */
+(function(){
+  var msg=document.getElementById('exp-msg'),links=document.querySelectorAll('a[data-export]'),busy=false;
+  links.forEach(function(a){a.addEventListener('click',function(e){
+    e.preventDefault(); if(busy)return; busy=true;
+    links.forEach(function(x){x.setAttribute('aria-disabled','true');}); msg.textContent='กำลังสร้างไฟล์…';
+    fetch(a.href).then(function(r){
+      if(!r.ok)throw r.status;
+      var n=/filename="?([^";]+)/.exec(r.headers.get('Content-Disposition')||'');
+      return r.blob().then(function(b){var u=URL.createObjectURL(b),d=document.createElement('a');d.href=u;d.download=n?n[1]:'lr';document.body.appendChild(d);d.click();d.remove();setTimeout(function(){URL.revokeObjectURL(u);},60000);msg.textContent='สร้างไฟล์แล้ว';});
+    }).catch(function(s){msg.textContent=s===503?'มีผู้อื่นกำลังส่งออกอยู่ ลองใหม่ในอีกครู่':'สร้างไฟล์ไม่สำเร็จ ลองอีกครั้ง';})
+    .then(function(){busy=false;links.forEach(function(x){x.removeAttribute('aria-disabled');});});
+  });});
+})();
+</script>{% endif %}
 {% endblock %}

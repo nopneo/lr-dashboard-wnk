@@ -5,7 +5,7 @@ import math
 from markupsafe import Markup, escape
 
 TH_MONTHS = ("", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.")
-C_NORMAL, C_COMPLICATED, C_REFERRED, C_UNCODED = "#2f86eb", "#e8568c", "#f59e0b", "#94a3b8"
+C_NORMAL, C_COMPLICATED, C_REFERRED, C_UNCODED = "#1a6fd6", "#c93a72", "#d97706", "#64748b"   # ตัวอักษรขาวบนฟ้า/ชมพู ≥ 4.5:1 · ทุกสีบนพื้นขาว ≥ 3:1
 C_TOTAL = "#0b3f94"
 
 
@@ -33,8 +33,11 @@ def stacked_bar(months, width=760, height=440, split=True):
         return Markup(f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="ไม่มีข้อมูล" class="chart">'
                       f'<text x="{width / 2}" y="{height / 2}" text-anchor="middle" class="muted-t">ไม่มีข้อมูล</text></svg>')
     ymax = _nice_max(peak)
+    spoken = "จำนวนการคลอดรายเดือน: " + ", ".join(          # ให้โปรแกรมอ่านหน้าจอได้ตัวเลขชุดเดียวกับที่เห็นบนกราฟ
+        f"{month_label(m['ym'])} {m['normal'] + m['complicated'] + m.get('uncoded', 0)} ราย"
+        + (f" ส่งต่อ {m['referred']}" if m["referred"] else "") for m in months)
     y = lambda v: top + ph - ph * v / ymax
-    parts = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="จำนวนการคลอดรายเดือน" class="chart">']
+    parts = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{escape(spoken)}" class="chart">']
     for i in range(5):
         v = ymax * i / 4
         parts.append(f'<line x1="{left}" x2="{width - right}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="grid"/>'
@@ -65,7 +68,8 @@ def stacked_bar(months, width=760, height=440, split=True):
         if r:
             rw = max(8.0, bw * 0.34)
             parts.append(f'<rect x="{x0 + bw + 3:.1f}" y="{y(r):.1f}" width="{rw:.1f}" height="{y(0) - y(r):.1f}" '
-                         f'fill="{C_REFERRED}" rx="2"><title>ส่งต่อ {r}</title></rect>')
+                         f'fill="{C_REFERRED}" rx="2"><title>ส่งต่อ {r}</title></rect>'
+                         f'<text x="{x0 + bw + 3 + rw / 2:.1f}" y="{y(r) - 5:.1f}" text-anchor="middle" class="ref">{r}</text>')
         parts.append(f'<text x="{cx:.1f}" y="{height - 12}" text-anchor="middle" class="axis">{escape(month_label(m["ym"]))}</text>')
         parts.append("</g>")
     parts.append("</svg>")
